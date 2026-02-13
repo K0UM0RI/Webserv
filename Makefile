@@ -1,19 +1,30 @@
-cpp = c++
-cppflags = -Wall -Wextra -Werror -std=c++98
-NAME = webserv
-SRC = main.cpp configParser.cpp fileMgmnt.cpp stringTools.cpp config.cpp
-OBJ = $(SRC:.cpp=.o)
+NAME     =  webserv
+
+CC       = c++
+
+CFLAGS   = -Wall -Wextra -Werror -std=c++98
+
+SRC      = main.cpp  fileMgmnt.cpp config.cpp stringTools.cpp configParser.cpp\
+
+OBJDIR   = obj
+
+OBJS     = $(SRC:%.cpp=$(OBJDIR)/%.o)
+
 all: $(NAME)
 
-$(NAME): $(OBJ)
-	$(cpp) $(cppflags) $(OBJ) -o $@
+$(NAME):  $(OBJS)
+	$(CC) $(CFLAGS) $(OBJS) -o $@ 
 
-%.o: %.cpp
-	$(cpp) $(cppflags) -c $< -o $@ 
+$(OBJDIR)/%.o: %.cpp
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -c $< -o $@
+
 clean:
-	rm -f $(OBJ)
+	rm -rf $(OBJDIR) 
 
 fclean: clean
 	rm -f $(NAME)
 
 re: fclean all
+
+.PHONY: all clean fclean re

@@ -13,7 +13,7 @@ bool stringTools::isInt(std::string &str){
 }
 
 bool stringTools::inRange(std::string &str, double s, double e){
-    double d = std::strtod(str.c_str(), NULL);
+    double d = std::strtod(str.c_str(),NULL);
 
     return (d >= s && d <= e);
 }

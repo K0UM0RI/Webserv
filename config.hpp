@@ -1,33 +1,46 @@
 #ifndef CONFIG_HPP
 #define CONFIG_HPP
 
+#include <iostream>
 #include <string>
 #include <vector>
 #include <map>
 #include "configParser.hpp"
 
-class servers{
-    protected:
-        class server{
-
-            struct listen{
+struct _listen{
                 std::string host;
                 unsigned int port;
             };
 
-            class location {
-                public:
-                    std::string path;
-                    std::string root;
-                    std::string index;
-                    location(const std::string &path
-                            , const std::string &root
-                            , const std::string &index);
-            };
+
+#include <string>
+#include <vector>
+
+
+
+typedef struct proxy_pass
+    {
+        std::string url;
+        int port; // URL for proxy pass
+    } proxy_pass;
+
+class location {
+public:
+    std::string path;               // Path for the location, e.g., "/images"
+    std::string root;               // Root directory for the location
+    std::vector<std::string> index;
+    std::vector<std::string> allowed_methods; 
+    proxy_pass proxy_pass;
+     // URL for proxy pass
+    location() : path(""), root("") {proxy_pass.url = ""; proxy_pass.port = -1;};
+};
+
+class server{
+
 
             public:
                 unsigned int id;
-                struct listen listen;
+                struct _listen listen;
                 std::vector<std::string> name;
                 std::string root;
                 std::vector<std::string> index;
@@ -37,9 +50,16 @@ class servers{
                 server(const unsigned int &id);
         };
 
+class servers{
+
         std::vector<server> ser;
     public:
         servers(std::string config_path);
+        
+        void printConfig() const;
+        server &operator[](std::size_t &index){
+            return ser[index];
+        }
 };
 
 

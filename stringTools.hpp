@@ -4,7 +4,7 @@
 #include <string>
 #include <vector>
 #include <sstream>
-
+#include <cstdlib>
 class stringTools{
     public:
         static bool isDelimiter(char c);

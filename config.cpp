@@ -1,28 +1,72 @@
 #include "config.hpp"
 
-servers::server::location::location(const std::string &path
-                                    , const std::string &root
-                                    , const std::string &index){
-    this->path = path;
-    this->root = root;
-    this->index = index;
-}
 
-servers::server::server(const unsigned int &id){
+
+server::server(const unsigned int &id){
 
     this->id = id;
 
     listen.host = "0.0.0.0";
     listen.port = 8080;
 
-    name.push_back("");
 
-    root = "";
-
-    index.push_back("index.html");
+    // index.push_back("index.html");
 
 }
 
 servers::servers(std::string config_path){
     configParser::parse_config(ser, config_path);
 }
+
+void servers::printConfig() const
+{
+    for (size_t i = 0; i < ser.size(); ++i)
+    {
+        const server &srv = ser[i];
+
+        std::cout << "==============================" << std::endl;
+        std::cout << "Server ID: " << srv.id << std::endl;
+
+        std::cout << "Listen:" << std::endl;
+        std::cout << "  Host: " << srv.listen.host << std::endl;
+        std::cout << "  Port: " << srv.listen.port << std::endl;
+
+        std::cout << "Server Names:" << std::endl;
+        for (size_t j = 0; j < srv.name.size(); ++j)
+            std::cout << "  - " << srv.name[j] << std::endl;
+
+        std::cout << "Root: " << srv.root << std::endl;
+
+        std::cout << "Index files:" << std::endl;
+        for (size_t j = 0; j < srv.index.size(); ++j)
+            std::cout << "  - " << srv.index[j] << std::endl;
+
+        std::cout << "Error pages:" << std::endl;
+        for (std::map<int, std::string>::const_iterator it = srv.error.begin();
+             it != srv.error.end(); ++it)
+        {
+            std::cout << "  " << it->first << " -> " << it->second << std::endl;
+        }
+
+        std::cout << "Locations:" << std::endl;
+        for (size_t j = 0; j < srv.locations.size(); ++j)
+        {
+            const location &loc = srv.locations[j];
+            std::cout << "  ----------------------------" << std::endl;
+            std::cout << "  Path:  " << loc.path << std::endl;
+            std::cout << "  Root:  " << loc.root << std::endl;
+            std::cout << "  Index:" << std::endl;
+            for (size_t k = 0; k < loc.index.size(); ++k)
+                std::cout << "    - " << loc.index[k] << std::endl;
+            std::cout << "  Allowed Methods:" << std::endl;
+            for (size_t k = 0; k < loc.allowed_methods.size(); ++k)
+                std::cout << "    - " << loc.allowed_methods[k] << std::endl;
+            std::cout << "  Proxy Pass: " << loc.proxy_pass.url << ":" << loc.proxy_pass.port << std::endl;
+
+        }
+    }
+
+    std::cout << "==============================" << std::endl;
+}
+
+
