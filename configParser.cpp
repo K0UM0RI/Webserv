@@ -12,7 +12,7 @@ void configParser::cleanContent(std::string &content){
         else if (content[i] == '#'){
             do
                 i++;
-            while(content[i] != '\n' && i < content.size());
+            while(i < content.size() && content[i] != '\n');
         }
         else
             helper += content[i];
@@ -73,7 +73,7 @@ void configParser::parseError(std::map<int, std::string> &error, std::vector<std
 void configParser::fillData(std::vector<server> &servers, std::vector<std::string> &tokens){
     std::size_t length = tokens.size();
     int j = -1;
-    for (std::size_t i; i < length; i++){
+    for (std::size_t i = 0; i < length; i++){
         if (tokens[i] == "server")
         {
             i++;
@@ -106,10 +106,15 @@ void configParser::fillData(std::vector<server> &servers, std::vector<std::strin
                     if (tokens[i] != "{")
                         throw std::runtime_error("bad config file");
                     i++;
+                    //parse location same way
+                    continue; //to not check for ";"
                 }
                 if (tokens[i] == PROXY_PASS){
+                    //parse proxy same way
                 }
-
+                if (tokens[i] != ";")
+                        throw std::runtime_error("bad config file");
+                i++;
             }
 
             if (tokens[i] != "}")
