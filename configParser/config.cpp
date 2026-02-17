@@ -1,16 +1,10 @@
-#include "config.hpp"
+#include "../includes/config.hpp"
 
 
 
-server::server(const unsigned int &id){
-
-    this->id = id;
-
+server::server(const unsigned int &id): id(id), max_body_size(1024 * 1024)  {
     listen.host = "0.0.0.0";
-    listen.port = 8080;
-
-
-    // index.push_back("index.html");
+    listen.port = -1;
 
 }
 
@@ -18,7 +12,7 @@ servers::servers(std::string config_path){
     configParser::parse_config(ser, config_path);
 }
 
-void servers::printConfig() const
+void servers::printConfig() const // for debugging
 {
     for (size_t i = 0; i < ser.size(); ++i)
     {
@@ -55,6 +49,7 @@ void servers::printConfig() const
             std::cout << "  ----------------------------" << std::endl;
             std::cout << "  Path:  " << loc.path << std::endl;
             std::cout << "  Root:  " << loc.root << std::endl;
+            std::cout << "  Max Body Size: " << srv.max_body_size << std::endl;
             std::cout << "  Index:" << std::endl;
             for (size_t k = 0; k < loc.index.size(); ++k)
                 std::cout << "    - " << loc.index[k] << std::endl;

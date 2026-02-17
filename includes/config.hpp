@@ -9,7 +9,7 @@
 
 struct _listen{
                 std::string host;
-                unsigned int port;
+                long port;
             };
 
 
@@ -27,7 +27,7 @@ typedef struct proxy_pass
 class location {
 public:
     std::string path;               // Path for the location, e.g., "/images"
-    std::string root;               // Root directory for the location
+    std::string root;               // Root directory for the location  // if root is empty, it will inherit the server root
     std::vector<std::string> index;
     std::vector<std::string> allowed_methods; 
     proxy_pass proxy_pass;
@@ -45,6 +45,7 @@ class server{
                 std::string root;
                 std::vector<std::string> index;
                 std::map<int, std::string> error;
+                size_t max_body_size;
                 std::vector<location> locations;
 
                 server(const unsigned int &id);

@@ -1,4 +1,4 @@
-#include "fileMgmnt.hpp"
+#include "includes/fileMgmnt.hpp"
 
 void readWholeFile(std::string &content, std::string &config_path){
     std::ifstream file(config_path.c_str());

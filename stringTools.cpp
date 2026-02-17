@@ -1,10 +1,10 @@
-#include "stringTools.hpp"
+#include "includes/stringTools.hpp"
 
 bool stringTools::isDelimiter(char c){
     return (c == '{' || c == '}' || c == ';');
 }
 
-bool stringTools::isInt(std::string &str){
+bool stringTools::isDigits(std::string &str){
     for (std::size_t i = 0; i < str.size(); i++){
         if (!std::isdigit(str[i]))
             return 0;
@@ -20,6 +20,18 @@ bool stringTools::inRange(std::string &str, double s, double e){
 
 bool stringTools::isValidIp(std::string &ip){
     std::vector<std::string> divided;
+    bool flag = true;
+    std::size_t j = 0;
+    while (j < ip.size())
+    {
+        if (ip[j] == '.' && !flag)
+            return 0;
+        else if (ip[j] == '.')
+            flag = false;
+        else
+            flag = true;
+        j++;
+    }
 
     split(divided, ip, '.');
 
@@ -27,7 +39,7 @@ bool stringTools::isValidIp(std::string &ip){
         return 0;
     int i = 0;
     while (i < 4){
-        if (!isInt(divided[i]) || !inRange(divided[i], 0, 255))
+        if (!isDigits(divided[i]) || !inRange(divided[i], 0, 255))
             return 0;
         i++;
     }
