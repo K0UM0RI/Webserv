@@ -8,9 +8,9 @@
 #include "configParser.hpp"
 
 struct _listen{
-                std::string host;
-                long port;
-            };
+    std::string host;
+    long port;
+};
 
 
 #include <string>
