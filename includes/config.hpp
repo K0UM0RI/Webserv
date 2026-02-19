@@ -41,6 +41,7 @@ class server{
             public:
                 unsigned int id;
                 struct _listen listen;
+                int listen_fd;
                 std::vector<std::string> name;
                 std::string root;
                 std::vector<std::string> index;
@@ -52,10 +53,12 @@ class server{
         };
 
 class servers{
-
         std::vector<server> ser;
     public:
         servers(std::string config_path);
+
+        std::vector<server> &data(){ return ser; }
+        const std::vector<server> &data() const { return ser; }
         
         void printConfig() const;
         server &operator[](std::size_t &index){

@@ -18,11 +18,10 @@ int main ()
     listen(server_socket, 5);
     int client_socket = accept(server_socket, nullptr, nullptr);
 
-    char buff[10] = {0};
-    while (recv(client_socket, buff,sizeof(buff), 0) > 0) {
-        cout << "messag from client: " << buff << endl;
-    }
+    char buff[INT16_MAX] = {0};
+    recv(client_socket, buff, INT16_MAX, 0);
+    cout << "messag from client: " << buff << endl;
     cout << "safi salina" << endl;
     close(server_socket);
- 
+
 }

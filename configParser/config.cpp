@@ -2,7 +2,7 @@
 
 
 
-server::server(const unsigned int &id): id(id), max_body_size(1024 * 1024)  {
+server::server(const unsigned int &id): id(id), listen_fd(-1), max_body_size(1024 * 1024)  {
     listen.host = "0.0.0.0";
     listen.port = -1;
 
