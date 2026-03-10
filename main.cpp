@@ -10,18 +10,51 @@
 #include <cerrno>
 #include <cstring>
 
+
 static void accept_one(int listen_fd) {
     sockaddr_in client_addr;
     socklen_t client_len = sizeof(client_addr);
     const int client_fd = ::accept(listen_fd, reinterpret_cast<sockaddr *>(&client_addr), &client_len);
+    
     if (client_fd < 0) {
         if (errno == EINTR)
             return;
         std::cerr << "accept() failed: " << std::strerror(errno) << std::endl;
         return;
     }
+    
+    std::cout << "Connection accepted!" << std::endl;
+
+    // Now we read data from the client
+    char buffer[1024];
+    int bytes_received = recv(client_fd, buffer, sizeof(buffer), 0);
+    
+    if (bytes_received > 0) {
+        std::cout << "Received data: " << std::string(buffer, bytes_received) << std::endl;
+        
+        // Optionally, send a response back to the client
+        const std::string response = "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n\r\nHello, AL 3AZZY!";
+        send(client_fd, response.c_str(), response.size(), 0);
+    } else {
+        std::cerr << "Error receiving data from client" << std::endl;
+    }
+
+    // Close the client socket after the communication
     ::close(client_fd);
 }
+
+// static void accept_one(int listen_fd) {
+//     sockaddr_in client_addr;
+//     socklen_t client_len = sizeof(client_addr);
+//     const int client_fd = ::accept(listen_fd, reinterpret_cast<sockaddr *>(&client_addr), &client_len);
+//     if (client_fd < 0) {
+//         if (errno == EINTR)
+//             return;
+//         std::cerr << "accept() failed: " << std::strerror(errno) << std::endl;
+//         return;
+//     }
+//     ::close(client_fd);
+// }
 
 static void run_accept_loop(const std::vector<int> &listen_fds) {
     std::vector<pollfd> pfds;
@@ -52,8 +85,6 @@ static void run_accept_loop(const std::vector<int> &listen_fds) {
 }
 
 
-
-
 int main(int argc, char *argv[]){
     try{
         std::string conf_path;
@@ -72,6 +103,7 @@ int main(int argc, char *argv[]){
         }
 
         servers conf_data(conf_path);
+       conf_data.printConfig();
 
         setup_server setup;
         setup.setup(conf_data.data());
@@ -89,6 +121,7 @@ int main(int argc, char *argv[]){
         run_accept_loop(listen_fds);
     }catch(std::exception &e){
         std::cout << e.what() << std::endl;
+        
     }
     
 }
