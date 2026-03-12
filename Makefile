@@ -4,7 +4,9 @@ CC       = c++
 
 CFLAGS   = -Wall -Wextra -Werror -std=c++98
 
-SRC      = main.cpp  fileMgmnt.cpp configParser/config.cpp stringTools.cpp configParser/configParser.cpp setup/setup_servers.cpp\
+SRC      = main.cpp  fileMgmnt.cpp configParser/config.cpp stringTools.cpp configParser/configParser.cpp setup/setup_servers.cpp  multiplexing/io_connections.cpp\
+
+
 
 OBJDIR   = obj
 

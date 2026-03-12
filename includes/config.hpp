@@ -57,7 +57,7 @@ class servers{
     public:
         servers(std::string config_path);
 
-        std::vector<server> &data(){ return ser; }
+        std::vector<server> &data(){ return ser;}
         const std::vector<server> &data() const { return ser; }
         
         void printConfig() const;

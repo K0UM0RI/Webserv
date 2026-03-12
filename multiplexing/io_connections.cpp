@@ -1,0 +1,149 @@
+# include "../includes/multiplexing.hpp"
+
+Multiplexer::Multiplexer() {}
+
+Multiplexer::~Multiplexer() {}
+
+Multiplexer::Multiplexer(const servers &conf_data)
+{
+     for (std::size_t i = 0; i < conf_data.data().size(); ++i) {
+            if (conf_data.data()[i].listen_fd >= 0)
+                unique_fds.insert(conf_data.data()[i].listen_fd);
+        }
+
+        if (unique_fds.empty())
+            throw std::runtime_error("no listen sockets created");
+        listen_fds.assign(unique_fds.begin(), unique_fds.end());
+        run_accept_loop(listen_fds);
+}
+
+static void set_nonblocking_or_throw(int fd) {
+    int flags = ::fcntl(fd, F_GETFL, 0);
+    if (flags < 0)
+        throw std::runtime_error(std::string("fcntl(F_GETFL) failed: ") + std::strerror(errno));
+    if (::fcntl(fd, F_SETFL, flags | O_NONBLOCK) < 0)
+        throw std::runtime_error(std::string("fcntl(F_SETFL) failed: ") + std::strerror(errno));
+}
+
+static void close_and_del(int epfd, int fd) {
+    ::epoll_ctl(epfd, EPOLL_CTL_DEL, fd, 0);
+    ::close(fd);
+}
+
+static void accept_all(int epfd, int listen_fd) {
+    while (true) {
+        sockaddr_in client_addr;
+        socklen_t client_len = sizeof(client_addr);
+        int client_fd = ::accept(listen_fd, reinterpret_cast<sockaddr *>(&client_addr), &client_len);
+        if (client_fd < 0) {
+            if (errno == EINTR) continue;
+            if (errno == EAGAIN || errno == EWOULDBLOCK) return; // drained
+            std::cerr << "accept() failed: " << std::strerror(errno) << std::endl;
+            return;
+        }
+
+        try {
+            set_nonblocking_or_throw(client_fd);
+        } catch (const std::exception &e) {
+            std::cerr << e.what() << std::endl;
+            ::close(client_fd);
+            continue;
+        }
+
+        epoll_event cev;
+        std::memset(&cev, 0, sizeof(cev));
+        cev.events = EPOLLIN | EPOLLRDHUP; 
+        cev.data.fd = client_fd;
+        if (::epoll_ctl(epfd, EPOLL_CTL_ADD, client_fd, &cev) < 0) {
+            std::cerr << "epoll_ctl(ADD client) failed: " << std::strerror(errno) << std::endl;
+            ::close(client_fd);
+            continue;
+        }
+    }
+}
+
+static void handle_client_io(int epfd, int client_fd) {
+    char buffer[4096];
+    while (true) {
+        ssize_t n = ::recv(client_fd, buffer, sizeof(buffer), 0);
+        if (n > 0) {
+            // demo only: just print the request and send a fixed response, then close
+            std::cout << "Received request:\n" << std::string(buffer, n) << std::endl;
+            const std::string response =
+                "HTTP/1.1 200 OK\r\n"
+                "Content-Type: text/plain\r\n"
+                "Content-Length: 14\r\n"
+                "Connection: close\r\n"
+                "\r\n"
+                "Hello, world!\n";
+            (void)::send(client_fd, response.c_str(), response.size(), 0); // ignores partials for demo
+            close_and_del(epfd, client_fd);
+            return;
+        }
+        if (n == 0) { // client closed connection
+            close_and_del(epfd, client_fd);
+            return;
+        }
+        if (errno == EINTR) continue;
+        if (errno == EAGAIN || errno == EWOULDBLOCK) return; // no more data now
+        std::cerr << "recv() failed: " << std::strerror(errno) << std::endl;
+        close_and_del(epfd, client_fd);
+        return;
+    }
+}
+
+void Multiplexer::run_accept_loop(const std::vector<int> &listen_fds) {
+     int epfd = ::epoll_create1(0);
+    if (epfd < 0)
+        throw std::runtime_error(std::string("epoll_create1() failed: ") + std::strerror(errno));
+
+    try {
+        for (std::size_t i = 0; i < listen_fds.size(); ++i) {
+            set_nonblocking_or_throw(listen_fds[i]);
+
+            epoll_event ev;
+            std::memset(&ev, 0, sizeof(ev));
+            ev.events = EPOLLIN; 
+            ev.data.fd = listen_fds[i];
+            if (::epoll_ctl(epfd, EPOLL_CTL_ADD, listen_fds[i], &ev) < 0)
+                throw std::runtime_error(std::string("epoll_ctl() failed: ") + std::strerror(errno));
+        }
+
+        while (true) {
+            epoll_event events[64];
+            int nfds = ::epoll_wait(epfd, events, 64, -1);
+            if (nfds < 0) {
+                if (errno == EINTR) continue;
+                throw std::runtime_error(std::string("epoll_wait() failed: ") + std::strerror(errno));
+            }
+
+            for (int i = 0; i < nfds; ++i) {
+                int fd = events[i].data.fd;
+                uint32_t e = events[i].events;
+
+                if (e & (EPOLLERR | EPOLLHUP | EPOLLRDHUP)) {
+                    bool is_listen = false;
+                    for (std::size_t j = 0; j < listen_fds.size(); ++j)
+                        if (listen_fds[j] == fd) { is_listen = true; break; }
+
+                    if (!is_listen) close_and_del(epfd, fd);
+                    continue;
+                }
+
+                // Determine whether this is a listen fd or a client fd
+                bool is_listen = false;
+                for (std::size_t j = 0; j < listen_fds.size(); ++j)
+                    if (listen_fds[j] == fd) { is_listen = true; break; }
+
+                if (is_listen) {
+                    accept_all(epfd, fd);
+                } else if (e & EPOLLIN) {
+                    handle_client_io(epfd, fd);
+                }
+            }
+        }
+    } catch (...) {
+        ::close(epfd);
+        throw;
+    }
+}
