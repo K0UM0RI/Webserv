@@ -1,0 +1,121 @@
+
+
+if (n > 0) {
+            std::cout << "Received request:\n" << std::string(buffer, n) << std::endl;
+            const std::string html =
+            "<!DOCTYPE html>"
+            "<html lang=\"en\">"
+            "<head>"
+            "<meta charset=\"UTF-8\">"
+            "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">"
+            "<title>My Webserv Page</title>"
+            "<style>"
+            "*{"
+            "margin:0;"
+            "padding:0;"
+            "box-sizing:border-box;"
+            "font-family:Arial,Helvetica,sans-serif"
+            "}"
+            
+            "body{"
+            "background:#0f172a;"
+            "color:#e2e8f0;"
+            "min-height:100vh;"
+            "display:flex;"
+            "flex-direction:column"
+            "}"
+            
+            "header{"
+            "background:#020617;"
+            "padding:20px 60px;"
+            "display:flex;"
+            "justify-content:space-between;"
+            "align-items:center;"
+            "border-bottom:1px solid #1e293b"
+            "}"
+            
+            "nav a{"
+            "color:#e2e8f0;"
+            "text-decoration:none;"
+            "margin-left:20px;"
+            "font-size:14px"
+            "}"
+            
+            ".hero{"
+            "flex:1;"
+            "display:flex;"
+            "flex-direction:column;"
+            "justify-content:center;"
+            "align-items:center;"
+            "text-align:center;"
+            "padding:40px"
+            "}"
+            
+            ".hero h1{"
+            "font-size:48px;"
+            "margin-bottom:20px"
+            "}"
+            
+            ".hero p{"
+            "max-width:600px;"
+            "line-height:1.6;"
+            "color:#94a3b8"
+            "}"
+            
+            "button{"
+            "margin-top:30px;"
+            "padding:12px 30px;"
+            "background:#3b82f6;"
+            "border:none;"
+            "color:white;"
+            "font-size:16px;"
+            "border-radius:6px;"
+            "cursor:pointer;"
+            "transition:.2s"
+            "}"
+            
+            "button:hover{"
+            "background:#2563eb"
+            "}"
+            
+            "footer{"
+            "padding:20px;"
+            "text-align:center;"
+            "border-top:1px solid #1e293b;"
+            "font-size:14px;"
+            "color:#64748b"
+            "}"
+            "</style>"
+            "</head>"
+            
+            "<body>"
+            
+            "<header>"
+            "<div>Webserv</div>"
+            "<nav>"
+            "<a href=\"#\">Home</a>"
+            "<a href=\"#\">About</a>"
+            "<a href=\"#\">Contact</a>"
+            "</nav>"
+            "</header>"
+            
+            "<section class=\"hero\">"
+            "<h1>Hello from your Web Server</h1>"
+            "<p>This page is being served by your custom webserv project.</p>"
+            "<button>Explore</button>"
+            "</section>"
+            
+            "<footer>"
+            "<p>Custom Web Server Test Page</p>"
+            "</footer>"
+            
+            "</body>"
+            "</html>";
+
+
+            const std::string response = build_http_response_200_html(html);
+
+            (void)send_all(client_fd, response.data(), response.size());
+            close_and_del(epfd, client_fd);
+            return;
+        }

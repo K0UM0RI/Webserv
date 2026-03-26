@@ -304,7 +304,9 @@ int configParser::parse_config(std::vector<server> &servers, std::string &config
     //     std::cout << tokens[i] << std::endl;
 
     fillData(servers, tokens);
-    valid_data(servers);
+    valid_data(servers); 
+    
+
     
 
     (void)servers;

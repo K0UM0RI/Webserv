@@ -1,0 +1,54 @@
+:root {
+  --bg: #0f172a;
+  --card: #111827;
+  --text: #e5e7eb;
+  --accent: #38bdf8;
+}
+
+body.light {
+  --bg: #f8fafc;
+  --card: #ffffff;
+  --text: #111827;
+  --accent: #0ea5e9;
+}
+
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.container {
+  width: min(1000px, 92%);
+  margin: 0 auto;
+}
+
+.site-header {
+  padding: 1rem 0;
+  border-bottom: 1px solid #334155;
+}
+
+nav a {
+  color: var(--text);
+  text-decoration: none;
+  margin-right: 1rem;
+}
+
+.hero, .page-card {
+  margin-top: 2rem;
+  background: var(--card);
+  border-radius: 12px;
+  padding: 1.5rem;
+}
+
+.btn, button {
+  display: inline-block;
+  margin-top: 1rem;
+  color: #fff;
+  background: var(--accent);
+  border: none;
+  padding: .6rem 1rem;
+  border-radius: 8px;
+  cursor: pointer;
+}

@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Webserv Studio</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="container">
+      <h1>Webserv Studio</h1>
+      <nav>
+        <a href="/index.html">Home</a>
+        <a href="/about.html">About</a>
+        <a href="/services.html">Services</a>
+        <a href="/portfolio.html">Portfolio</a>
+        <a href="/blog.html">Blog</a>
+        <a href="/contact.html">Contact</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <h2>Clean static pages, served fast.</h2>
+      <p>This frontend package ships with multiple pages, shared styling, and JavaScript interaction.</p>
+      <button id="themeToggle">Toggle Theme</button>
+      
+      <hr>
+
+      <!-- GET Test -->
+      <h3>GET Test</h3>
+      <p>Click the link to make a GET request to your server:</p>
+      <a href="/index.html" target="_blank">Send GET /index.html</a>
+
+      <hr>
+
+      <!-- POST Test -->
+      <h3>POST Test</h3>
+      <form id="postForm" action="http://localhost:8080/test" method="POST">
+        Name: <input type="text" name="username" value="Diablo"><br>
+        Message: <input type="text" name="message" value="Hello"><br>
+        <input type="submit" value="Send POST">
+      </form>
+
+      <hr>
+
+      <!-- DELETE Test -->
+      <h3>DELETE Test</h3>
+      <p>Click the button to send a DELETE request:</p>
+      <button id="deleteBtn">Send DELETE /testfile.txt</button>
+      <pre id="deleteResult"></pre>
+
+    </section>
+  </main>
+
+  <script src="/js/app.js"></script>
+  <script>
+    // DELETE request handler
+    document.getElementById("deleteBtn").onclick = () => {
+      fetch("http://localhost:8080/testfile.txt", { method: "DELETE" })
+        .then(res => res.text())
+        .then(data => {
+          console.log("Server response:", data);
+          document.getElementById("deleteResult").textContent = data;
+        })
+        .catch(err => console.error(err));
+    };
+
+    // Optional: intercept POST form to show response without reloading
+    document.getElementById("postForm").onsubmit = async (e) => {
+      e.preventDefault();
+      const form = e.target;
+      const data = new URLSearchParams(new FormData(form));
+      const response = await fetch(form.action, {
+        method: "POST",
+        body: data
+      });
+      const text = await response.text();
+      alert("Server response:\n" + text);
+    };
+  </script>
+</body>
+</html>
