@@ -70,6 +70,7 @@ HttpRequest HttpRequestParser::parse(const std::string  &Http_request) const
 
     request.method = request_line.substr(0, first_space);
     request.target = request_line.substr(first_space + 1, second_space - first_space - 1);
+    std::cout << request.target << std::endl;
     request.version = request_line.substr(second_space + 1);
 
     if (request.method.empty() || request.target.empty() || request.version.empty())

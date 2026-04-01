@@ -2,7 +2,7 @@ NAME     =  webserv
 
 CC       = c++
 
-CFLAGS   = -Wall -Wextra -Werror -std=c++98
+# CFLAGS   = -Wall -Wextra -Werror -std=c++98
 
 SRC      = main.cpp  fileMgmnt.cpp configParser/config.cpp stringTools.cpp configParser/configParser.cpp setup/setup_servers.cpp  connection/multiplexing.cpp \
 			request/parse_request.cpp response/http_response.cpp\

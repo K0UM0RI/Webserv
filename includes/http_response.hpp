@@ -26,6 +26,7 @@ class HttpResponseBuilder {
     private:
         std::string www_root;
         std::string errors_root;
+        std::string www_index;
 
         std::string build_response(const resp &resp_infos) const;
         std::string reason_phrase(int status_code) const;

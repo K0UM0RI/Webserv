@@ -6,15 +6,19 @@
 HttpResponseBuilder::HttpResponseBuilder(HttpRequest request, const server &ser)
 {
     www_root = ser.root;
+     www_index =  ser.index[0];
 
     for(size_t i = 0; i < ser.locations.size(); ++i)
     {
         if (request.target == ser.locations[i].path) // simple prefix match
         {
             www_root = ser.locations[i].root;
+            www_index =  ser.locations[i].index[0];
             break;
         }
     }
+    std::cout << "www_root : " << www_root << std::endl;
+
 };
 
 
@@ -36,10 +40,19 @@ std::string HttpResponseBuilder::get_target(std::string target) const{
     if (query_pos != std::string::npos)
         target.substr(0, query_pos);
 
-    if (target.empty() || target == "/")
-        return "/index.html";
-    if (target[target.size() - 1] == '/')
-        target += "index.html";
+    // if (target.empty() || target == "/")
+    //     return ("/" + www_index);
+    // if (target[target.size() - 1] == '/')
+    //     target += www_index;
+    // return "/" + www_index;
+
+    if () {
+        if (target.empty() || target == "/")
+            return ("/" + www_index);
+        // if (target[target.size() - 1] == '/')
+        //     return target + www_index;
+        return www_index;
+    }
     return target;
 
 }
@@ -126,6 +139,7 @@ std::string HttpResponseBuilder::build_for_request(const HttpRequest &request) c
         if (target.find("..") != std::string::npos)
             return build_error_response(403, "Forbiden path\n", resp_infos);
         std::string path = www_root + target;
+        std::cout << "path : " << path << std::endl;
         std::string file_content;
         if (!read_file_content(path, file_content))
             return build_error_response(404, "File not found: " + target + "\n", resp_infos);
