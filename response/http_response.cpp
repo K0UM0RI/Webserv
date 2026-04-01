@@ -3,8 +3,21 @@
 # include <fstream>
 
 
-HttpResponseBuilder::HttpResponseBuilder() : www_root("www") , errors_root("www/errors")
-{};
+HttpResponseBuilder::HttpResponseBuilder(HttpRequest request, const server &ser)
+{
+    www_root = ser.root;
+
+    for(size_t i = 0; i < ser.locations.size(); ++i)
+    {
+        if (request.target == ser.locations[i].path) // simple prefix match
+        {
+            www_root = ser.locations[i].root;
+            break;
+        }
+    }
+};
+
+
 
 std::string HttpResponseBuilder::build_response(const resp &resp_infos) const{
     std::ostringstream response;

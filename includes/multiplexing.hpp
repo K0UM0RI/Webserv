@@ -15,12 +15,11 @@ class Multiplexer {
 
     public :
         std::set<int> unique_fds;
-        std::vector<int> listen_fds;
         Multiplexer();
-        Multiplexer(const servers &conf);
+        Multiplexer(servers &conf);
         ~Multiplexer();
 
     private :
-        void run_accept_loop(const std::vector<int> &listen_fds);
+        void run_accept_loop(const servers &conf_data);
 };
 

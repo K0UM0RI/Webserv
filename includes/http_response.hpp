@@ -2,6 +2,7 @@
 
 # include <string>
 # include "parse_request.hpp"
+#include "config.hpp"
 
 # define GET "GET"
 # define POST "POST"
@@ -17,7 +18,7 @@ typedef struct response
 
 class HttpResponseBuilder {
     public:
-        HttpResponseBuilder();
+        HttpResponseBuilder(HttpRequest request, const server &ser);
 
         std::string build_for_request(const HttpRequest &request) const;
         std::string build_bad_request(const std::string &message) const;

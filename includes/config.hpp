@@ -48,15 +48,15 @@ class server{
                 std::map<int, std::string> error;
                 size_t max_body_size;
                 std::vector<location> locations;
-
+                server (){};
                 server(const unsigned int &id);
         };
 
 class servers{
         std::vector<server> ser;
     public:
+        std::vector<int> listen_fds; // make it private later
         servers(std::string config_path);
-
         std::vector<server> &data(){ return ser;}
         const std::vector<server> &data() const { return ser; }
         
@@ -64,6 +64,8 @@ class servers{
         server &operator[](std::size_t &index){
             return ser[index];
         }
+
+        const server &get_server_by_fd(int fd) const;
 };
 
 

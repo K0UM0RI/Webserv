@@ -8,7 +8,7 @@ Multiplexer::Multiplexer() {}
 
 Multiplexer::~Multiplexer() {}
 
-Multiplexer::Multiplexer(const servers &conf_data)
+Multiplexer::Multiplexer(servers &conf_data)
 {
      for (std::size_t i = 0; i < conf_data.data().size(); ++i) {
             if (conf_data.data()[i].listen_fd >= 0)
@@ -17,8 +17,8 @@ Multiplexer::Multiplexer(const servers &conf_data)
 
         if (unique_fds.empty())
             throw std::runtime_error("no listen sockets created");
-        listen_fds.assign(unique_fds.begin(), unique_fds.end());
-        run_accept_loop(listen_fds);
+        conf_data.listen_fds.assign(unique_fds.begin(), unique_fds.end());
+        run_accept_loop(conf_data);
 }
 
 static void set_nonblocking_or_throw(int fd) {
@@ -81,9 +81,8 @@ static void send_full_response(int client_fd, const std::string &response) {
     }
 }
 
-static void handle_client_io(int epfd, int client_fd) {
+static void handle_client_io(int epfd, int client_fd, const server &ser) {
     char buffer[4096];
-    HttpResponseBuilder response_builder;
 
     while (true) {
         ssize_t n = ::recv(client_fd, buffer, sizeof(buffer), 0);
@@ -100,9 +99,10 @@ static void handle_client_io(int epfd, int client_fd) {
                 HttpRequest request = parser.parse(request_data);
                 std::cout << "Request Data:\n" << request << std::endl;
                 std::cout << "client_fd : " << client_fd << std::endl;
+                HttpResponseBuilder response_builder(request, ser);
                 response = response_builder.build_for_request(request);
             } catch (const std::exception &e) {
-                response = response_builder.build_bad_request(e.what());
+                // response = response_builder.build_bad_request(e.what());
             }
             send_full_response(client_fd, response);
             close_and_del(epfd, client_fd);
@@ -116,20 +116,20 @@ static void handle_client_io(int epfd, int client_fd) {
     }
 }
 
-void Multiplexer::run_accept_loop(const std::vector<int> &listen_fds) {
+void Multiplexer::run_accept_loop(const servers &conf_data) {
      int epfd = ::epoll_create1(0);
     if (epfd < 0)
         throw std::runtime_error(std::string("epoll_create1() failed: ") + std::strerror(errno));
 
     try {
-        for (std::size_t i = 0; i < listen_fds.size(); ++i) {
-            set_nonblocking_or_throw(listen_fds[i]);
+        for (std::size_t i = 0; i < conf_data.listen_fds.size(); ++i) {
+            set_nonblocking_or_throw(conf_data.listen_fds[i]);
 
             epoll_event ev;
             std::memset(&ev, 0, sizeof(ev));
             ev.events = EPOLLIN;
-            ev.data.fd = listen_fds[i];
-            if (::epoll_ctl(epfd, EPOLL_CTL_ADD, listen_fds[i], &ev) < 0)
+            ev.data.fd = conf_data.listen_fds[i];
+            if (::epoll_ctl(epfd, EPOLL_CTL_ADD, conf_data.listen_fds[i], &ev) < 0)
                 throw std::runtime_error(std::string("epoll_ctl() failed: ") + std::strerror(errno));
         }
 
@@ -145,10 +145,14 @@ void Multiplexer::run_accept_loop(const std::vector<int> &listen_fds) {
                 int fd = events[i].data.fd;
                 uint32_t e = events[i].events;
 
+                std::cout << "Event on fd: " << fd << ", events: " << e << std::endl;
+                static const server *ser;
+
+
                 if (e & (EPOLLERR | EPOLLHUP | EPOLLRDHUP)) {
                     bool is_listen = false;
-                    for (std::size_t j = 0; j < listen_fds.size(); ++j)
-                        if (listen_fds[j] == fd) { is_listen = true; break; }
+                    for (std::size_t j = 0; j < conf_data.listen_fds.size(); ++j)
+                        if (conf_data.listen_fds[j] == fd) { is_listen = true; break; }
 
                     if (!is_listen) close_and_del(epfd, fd);
                     continue;
@@ -156,13 +160,14 @@ void Multiplexer::run_accept_loop(const std::vector<int> &listen_fds) {
 
                 // Determine whether this is a listen fd or a client fd
                 bool is_listen = false;
-                for (std::size_t j = 0; j < listen_fds.size(); ++j)
-                    if (listen_fds[j] == fd) { is_listen = true; break; }
+                for (std::size_t j = 0; j < conf_data.listen_fds.size(); ++j)
+                    if (conf_data.listen_fds[j] == fd) { is_listen = true; break; }
 
                 if (is_listen) {
+                    ser = &conf_data.get_server_by_fd(fd);
                     accept_all(epfd, fd);
                 } else if (e & EPOLLIN) {
-                    handle_client_io(epfd, fd);
+                    handle_client_io(epfd, fd, *ser);
                 }
             }
         }

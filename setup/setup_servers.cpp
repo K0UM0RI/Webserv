@@ -86,7 +86,7 @@ void setup_server::setup_sockets(std::vector<server> &servers)
         }
         _listenSockets[key] =  create_listen_socket(srv.listen.host, srv.listen.port);
         srv.listen_fd = _listenSockets[key];
-
+        
     }
 }
 

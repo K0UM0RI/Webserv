@@ -64,4 +64,12 @@ void servers::printConfig() const // for debugging
     std::cout << "==============================" << std::endl;
 }
 
+const server &servers::get_server_by_fd(int fd) const{
+    for (size_t i = 0; i < ser.size(); i++) {
+        if (ser[i].listen_fd == fd)
+            return ser[i];
+    }
+    throw std::runtime_error("no server found for fd");
+}
+
 
