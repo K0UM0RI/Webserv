@@ -17,20 +17,21 @@ HttpResponseBuilder::HttpResponseBuilder(const HttpRequest &request, const serve
             break;
         }
     }
+    errors_root = www_root + "/errors";
     std::cout << "www_root : " << www_root << std::endl;
     build_for_request();
 };
 
 
 
-void HttpResponseBuilder::build_response(const resp &resp_infos){
+void HttpResponseBuilder::build_response(int status, std::string reason, std::string body, std::string type){
     std::ostringstream ress;
 
-    ress << "HTTP/1.1 " << resp_infos.status_code << " " << resp_infos.reason << "\r\n";
-    ress << "Content-Type: " << resp_infos.content_type << "\r\n";
-    ress << "Content-Length: " << resp_infos.body.size() << "\r\n";
+    ress << "HTTP/1.1 " << status << " " << reason << "\r\n";
+    ress << "Content-Type: " << type << "\r\n";
+    ress << "Content-Length: " << body.size() << "\r\n";
     ress << "Connection: close\r\n\r\n";
-    ress << resp_infos.body;
+    ress << body;
     response = ress.str();
 }
 
@@ -118,79 +119,56 @@ std::string HttpResponseBuilder::load_error_page_or_fallback(int status_code, co
     return fallback_text;
 }
 
-void HttpResponseBuilder::build_error_response(int status_code, const std::string &fallback_text, resp &resp_infos){
- resp_infos.status_code = status_code;
- resp_infos.reason = reason_phrase(status_code);
- resp_infos.body = load_error_page_or_fallback(status_code, fallback_text);
- resp_infos.content_type = (resp_infos.body == fallback_text) ? "text/plain" : "text/html";
- build_response(resp_infos);
+void HttpResponseBuilder::build_error_response(int status_code, const std::string &fallback_text){
+    std::string body = load_error_page_or_fallback(status_code, fallback_text);
+    std::string type = (body == fallback_text) ? "text/plain" : "text/html";
+    build_response(status_code, reason_phrase(status_code), body, type);
 }
 
 
-void HttpResponseBuilder::handle_cgi_request(const std::string &path, const HttpRequest &request, resp &resp_infos)
+void HttpResponseBuilder::handle_cgi_request(const std::string &path, const HttpRequest &request)
 {
     std::string cgi_output;
     int exit_code = 0;
 
     if (!cgi_handler.execute(path, request, cgi_output, exit_code))
-    {
-        build_error_response(500, "CGI execution failed\n", resp_infos);
-        return ;
-    }
-
-    resp_infos.status_code = 200;
-    resp_infos.reason = reason_phrase(200);
-    resp_infos.body = cgi_output;
-    resp_infos.content_type = "text/html";
-    return build_response(resp_infos);
+        build_error_response(500, "CGI execution failed\n");
+    else
+        build_response(200, reason_phrase(200), cgi_output, "text/html");
 }
 
 void HttpResponseBuilder::build_for_request()
 {
-    resp resp_infos;
     std::string target = get_target(req.target, ser);
 
     if (target.find("..") != std::string::npos)
-        return build_error_response(403, "Forbiden path\n", resp_infos);
+        return build_error_response(403, "Forbiden path\n");
 
     std::string path = www_root + target;
     std::cout << "path : " << path << std::endl;
 
     if (cgi_handler.is_cgi_request(path))
-        return handle_cgi_request(path, req, resp_infos);
+        handle_cgi_request(path, req);
 
-    if (req.method == GET)
+    else if (req.method == GET)
     {
         std::string file_content;
         if (!read_file_content(path, file_content))
-            return build_error_response(404, "File not found: " + target + "\n", resp_infos);
-        resp_infos.status_code = 200;
-        resp_infos.reason = reason_phrase(200);
-        resp_infos.body = file_content;
-        resp_infos.content_type = detect_content_type(path);
-        return build_response(resp_infos);
-    }
-    if (req.method == POST)
-    {
-        resp_infos.status_code = 200;
-        resp_infos.reason = reason_phrase(200);
-        resp_infos.body = "Received POST request for: " + req.target + "\nBody:\n" + req.body;
-        resp_infos.content_type = "text/plain";
-        return build_response(resp_infos);
+            return build_error_response(404, "File not found: " + target + "\n");
+        return build_response(200, reason_phrase(200), file_content, detect_content_type(path));
     }
 
-    if (req.method == DELETE)
-    {
-        resp_infos.status_code = 200;
-        resp_infos.reason = reason_phrase(200);
-        resp_infos.body = "Received DELETE request for: " + req.target;
-        resp_infos.content_type = "text/plain";
-        return build_response(resp_infos);
-    }
-    return build_error_response(405, "Method Not Allowed\n", resp_infos);
+    else if (req.method == POST)
+        build_response(200, reason_phrase(200),
+                                    "Received POST request for: " + req.target + "\nBody:\n" + req.body,
+                                    "text/plain");
+
+    else if (req.method == DELETE)
+        return build_response(200, reason_phrase(200), "Received DELETE request for: " + req.target, "text/plain");
+
+    return build_error_response(405, "Method Not Allowed\n");
 }
 
 void HttpResponseBuilder::build_bad_request(const std::string &message){
-    resp resp_infos;
-    return build_error_response(400, message + "\n", resp_infos);
+    return build_error_response(400, message + "\n");
 }
