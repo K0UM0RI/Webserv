@@ -32,8 +32,8 @@ HttpRequest::HttpRequest(std::string const &Http_request){
     if (version != "HTTP/1.1")
         throw std::runtime_error("unsupported HTTP version");
 
-    if (!is_supported_method(method))
-        throw std::runtime_error("unsupported HTTP method");
+    // if (!is_supported_method(method))
+    //     throw std::runtime_error("unsupported HTTP method");
 
     if (line_end != std::string::npos) {
         std::string::size_type current = line_end + 2;

@@ -3,7 +3,7 @@
 # include <fstream>
 
 
-HttpResponseBuilder::HttpResponseBuilder(const HttpRequest &request, const server &server) : req(request) , ser(server)
+HttpResponseBuilder::HttpResponseBuilder(const HttpRequest &request, const server &server) : errors_root (server.root + "/errors") ,req(request) , ser(server)
 {
     www_root = ser.root;
     www_index =  ser.index[0];
@@ -17,7 +17,7 @@ HttpResponseBuilder::HttpResponseBuilder(const HttpRequest &request, const serve
             break;
         }
     }
-    errors_root = www_root + "/errors";
+
     std::cout << "www_root : " << www_root << std::endl;
     build_for_request();
 };
