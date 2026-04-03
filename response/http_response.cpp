@@ -34,27 +34,24 @@ std::string HttpResponseBuilder::build_response(const resp &resp_infos) const{
     return response.str();
 }
 
-std::string HttpResponseBuilder::get_target(std::string target) const{
+std::string HttpResponseBuilder::get_target(std::string target, const server &ser) const{
 
     std::string::size_type query_pos = target.find('?');
     if (query_pos != std::string::npos)
-        target.substr(0, query_pos);
-
-    // if (target.empty() || target == "/")
-    //     return ("/" + www_index);
-    // if (target[target.size() - 1] == '/')
-    //     target += www_index;
-    // return "/" + www_index;
-
-    if () {
-        if (target.empty() || target == "/")
-            return ("/" + www_index);
-        // if (target[target.size() - 1] == '/')
-        //     return target + www_index;
-        return www_index;
+        target = target.substr(0, query_pos);
+    for (size_t i = 0; i < ser.locations.size(); ++i)
+    {
+        if (target == ser.locations[i].path) // simple prefix match
+        {
+           return ("/" + www_index);
+        }
     }
+    
+    if (target.empty() || target == "/")
+        return ("/" + www_index);
+    if (target[target.size() - 1] == '/')
+        return target + www_index;
     return target;
-
 }
 
 std::string HttpResponseBuilder::detect_content_type(const std::string &path) const{
@@ -129,17 +126,38 @@ std::string HttpResponseBuilder::build_error_response(int status_code, const std
  return build_response(resp_infos);
 }
 
-std::string HttpResponseBuilder::build_for_request(const HttpRequest &request) const
+
+std::string HttpResponseBuilder::handle_cgi_request(const std::string &path, const HttpRequest &request, resp &resp_infos) const
+{
+    std::string cgi_output;
+    int exit_code = 0;
+
+    if (!cgi_handler.execute(path, request, cgi_output, exit_code))
+        return build_error_response(500, "CGI execution failed\n", resp_infos);
+
+    resp_infos.status_code = 200;
+    resp_infos.reason = reason_phrase(200);
+    resp_infos.body = cgi_output;
+    resp_infos.content_type = "text/html";
+    return build_response(resp_infos);
+}
+
+std::string HttpResponseBuilder::build_for_request(const HttpRequest &request, const server &ser) const
 {
     resp resp_infos;
+    std::string target = get_target(request.target, ser);
+
+    if (target.find("..") != std::string::npos)
+        return build_error_response(403, "Forbiden path\n", resp_infos);
+
+    std::string path = www_root + target;
+    std::cout << "path : " << path << std::endl;
+
+    if (cgi_handler.is_cgi_request(path))
+        return handle_cgi_request(path, request, resp_infos);
+
     if (request.method == GET)
     {
-        std::string target = get_target(request.target);
-
-        if (target.find("..") != std::string::npos)
-            return build_error_response(403, "Forbiden path\n", resp_infos);
-        std::string path = www_root + target;
-        std::cout << "path : " << path << std::endl;
         std::string file_content;
         if (!read_file_content(path, file_content))
             return build_error_response(404, "File not found: " + target + "\n", resp_infos);
@@ -148,7 +166,6 @@ std::string HttpResponseBuilder::build_for_request(const HttpRequest &request) c
         resp_infos.body = file_content;
         resp_infos.content_type = detect_content_type(path);
         return build_response(resp_infos);
-
     }
     if (request.method == POST)
     {
@@ -157,7 +174,6 @@ std::string HttpResponseBuilder::build_for_request(const HttpRequest &request) c
         resp_infos.body = "Received POST request for: " + request.target + "\nBody:\n" + request.body;
         resp_infos.content_type = "text/plain";
         return build_response(resp_infos);
-        
     }
 
     if (request.method == DELETE)
@@ -169,8 +185,6 @@ std::string HttpResponseBuilder::build_for_request(const HttpRequest &request) c
         return build_response(resp_infos);
     }
     return build_error_response(405, "Method Not Allowed\n", resp_infos);
-    
-
 }
 
 std::string HttpResponseBuilder::build_bad_request(const std::string &message) const{

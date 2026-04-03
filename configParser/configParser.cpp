@@ -178,7 +178,7 @@ void configParser::parse_location(std::vector<location>& locations, const std::v
         else if (tokens[i] == PROXY_PASS) {
             if (++i >= length)
                 throw std::runtime_error("bad config file: expected value after 'proxy_pass'");
-            parse_proxy_pass(newLocation.proxy_pass, tokens, i);
+            parse_proxy_pass(newLocation.proxy, tokens, i);
             if (i >= length || tokens[i] != ";")
                 throw std::runtime_error("bad config file: expected ';' after proxy_pass");
             ++i; // skip ';'
@@ -285,6 +285,8 @@ void configParser::valid_data(std::vector<server> &servers){
             throw std::runtime_error("bad config file: missing listen port in server block : " + id);
         if (servers[i].root.empty())
             throw std::runtime_error("bad config file: missing root in server block : " + id);
+        if (servers[i].index.empty())
+            throw std::runtime_error("bad config file: missing index in server block : " + id);
         if (servers[i].max_body_size <= 0)
             throw std::runtime_error("bad config file: client_max_body_size cannot be zero in server block : " + id);
     }

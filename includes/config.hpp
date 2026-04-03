@@ -30,9 +30,9 @@ public:
     std::string root;               // Root directory for the location  // if root is empty, it will inherit the server root
     std::vector<std::string> index;
     std::vector<std::string> allowed_methods; 
-    proxy_pass proxy_pass;
+    proxy_pass proxy;
      // URL for proxy pass
-    location() : path(""), root("") {proxy_pass.url = ""; proxy_pass.port = -1;};
+    location() : path(""), root("") {proxy.url = ""; proxy.port = -1;};
 };
 
 class server{

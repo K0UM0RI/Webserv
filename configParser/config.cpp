@@ -56,7 +56,7 @@ void servers::printConfig() const // for debugging
             std::cout << "  Allowed Methods:" << std::endl;
             for (size_t k = 0; k < loc.allowed_methods.size(); ++k)
                 std::cout << "    - " << loc.allowed_methods[k] << std::endl;
-            std::cout << "  Proxy Pass: " << loc.proxy_pass.url << ":" << loc.proxy_pass.port << std::endl;
+            std::cout << "  Proxy Pass: " << loc.proxy.url << ":" << loc.proxy.port << std::endl;
 
         }
     }

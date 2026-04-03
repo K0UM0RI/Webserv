@@ -101,7 +101,7 @@ static void handle_client_io(int epfd, int client_fd, const server &ser) {
                 std::cout << "client_fd : " << client_fd << std::endl;
                 HttpResponseBuilder response_builder(request, ser);
 
-                response = response_builder.build_for_request(request);
+                response = response_builder.build_for_request(request, ser);
             } catch (const std::exception &e) {
                 std::cerr << "Request parsing failed: " << e.what() << std::endl;
                 // response = response_builder.build_bad_request(e.what());
