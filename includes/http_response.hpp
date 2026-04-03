@@ -10,9 +10,9 @@
 # define DELETE "DELETE"
 
 class HttpResponseBuilder {
+
     public:
         HttpResponseBuilder(const HttpRequest &request, const server &server);
-        void build_bad_request(const std::string &message);
         std::string response;
 
     private:
@@ -21,6 +21,7 @@ class HttpResponseBuilder {
         std::string www_index;
         const HttpRequest &req;
         const server &ser;
+        CgiHandler cgi_handler;
         
         void build_for_request();
         void build_response(int status, std::string reason, std::string body, std::string type);
@@ -32,6 +33,6 @@ class HttpResponseBuilder {
         std::string load_error_page_or_fallback(int status_code, const std::string &fallback_text) const;
         void build_error_response(int status_code, const std::string &fallback_text);
         void handle_cgi_request(const std::string &path, const HttpRequest &request);
-
-        CgiHandler cgi_handler;
+        void build_bad_request(const std::string &message);
+        
 };

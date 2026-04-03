@@ -72,4 +72,8 @@ const server &servers::get_server_by_fd(int fd) const{
     throw std::runtime_error("no server found for fd");
 }
 
+server &servers::operator[](std::size_t &index){
+    return ser[index];
+}
+
 

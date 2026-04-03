@@ -105,8 +105,6 @@ static void handle_client_io(int epfd, int client_fd, const server &ser) {
         {
             std::string request_data(buffer, n);
             HttpRequest request(request_data);
-            std::cout << "Request Data:\n" << request << std::endl;//
-            std::cout << "client_fd : " << client_fd << std::endl;//
             HttpResponseBuilder response_builder(request, ser);
             send_full_response(client_fd, response_builder.response);
             close_and_del(epfd, client_fd);

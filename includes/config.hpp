@@ -36,21 +36,19 @@ public:
 };
 
 class server{
-
-
-            public:
-                unsigned int id;
-                struct _listen listen;
-                int listen_fd;
-                std::vector<std::string> name;
-                std::string root;
-                std::vector<std::string> index;
-                std::map<int, std::string> error;
-                size_t max_body_size;
-                std::vector<location> locations;
-                server (){};
-                server(const unsigned int &id);
-        };
+    public:
+        unsigned int id;
+        struct _listen listen;
+        int listen_fd;
+        std::vector<std::string> name;
+        std::string root;
+        std::vector<std::string> index;
+        std::map<int, std::string> error;
+        size_t max_body_size;
+        std::vector<location> locations;
+        server (){};
+        server(const unsigned int &id);
+};
 
 class servers{
         std::vector<server> ser;
@@ -61,9 +59,7 @@ class servers{
         const std::vector<server> &data() const { return ser; }
         
         void printConfig() const;
-        server &operator[](std::size_t &index){
-            return ser[index];
-        }
+        server &operator[](std::size_t &index);
 
         const server &get_server_by_fd(int fd) const;
 };
