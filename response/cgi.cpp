@@ -4,21 +4,17 @@
 # include <sys/wait.h>
 # include <vector>
 # include <cstring>
+# include "../includes/fileMgmnt.hpp"
 
-bool CgiHandler::has_cgi_extension(const std::string &path) const {
-    std::string::size_type dot_pos = path.rfind('.');
-    if (dot_pos == std::string::npos)
-        return false;
-    std::string extension = path.substr(dot_pos);
-    return extension == ".php" || extension == ".py";
-}
+CgiHandler::CgiHandler(const std::string &path, const HttpRequest &request){
 
-bool CgiHandler::is_cgi_request(const std::string &path) const {
-    return has_cgi_extension(path);
+    exit_code = 0;
+    if (!execute(path, request))
+        throw 0;
 }
 
 std::map<std::string, std::string> CgiHandler::build_environment(const std::string &script_path,
-                                                                  const HttpRequest &request) const {
+                                                                  const HttpRequest &request){
     std::map<std::string, std::string> env;
     env["GATEWAY_INTERFACE"] = "CGI/1.1";
     env["REQUEST_METHOD"] = request.method;
@@ -46,22 +42,18 @@ std::map<std::string, std::string> CgiHandler::build_environment(const std::stri
     return env;
 }
 
-bool CgiHandler::execute(const std::string &script_path,
-                         const HttpRequest &request,
-                         std::string &output,
-                         int &exit_code) const {
+bool CgiHandler::execute(const std::string &script_path, const HttpRequest &request){
     int out_pipe[2];
     int in_pipe[2];
+
     if (pipe(out_pipe) == -1 || pipe(in_pipe) == -1)
         return false;
 
     pid_t pid = fork();
     if (pid < 0)
     {
-        close(out_pipe[0]);
-        close(out_pipe[1]);
-        close(in_pipe[0]);
-        close(in_pipe[1]);
+        close_pipe(out_pipe);
+        close_pipe(in_pipe);
         std::cout << "fork failed: " << std::strerror(errno) << std::endl;
         return false;
     }
@@ -69,7 +61,6 @@ bool CgiHandler::execute(const std::string &script_path,
     if (pid == 0) {
         close(out_pipe[0]);
         close(in_pipe[1]);
-
         dup2(out_pipe[1], STDOUT_FILENO);
         dup2(in_pipe[0], STDIN_FILENO);
         close(out_pipe[1]);
@@ -103,12 +94,7 @@ bool CgiHandler::execute(const std::string &script_path,
         write(in_pipe[1], request.body.c_str(), request.body.size());
     close(in_pipe[1]);
 
-    char buffer[1024];
-    ssize_t bytes_read = 0;
-    output.clear();
-
-    while ((bytes_read = read(out_pipe[0], buffer, sizeof(buffer))) > 0)
-        output.append(buffer, bytes_read);
+    readWholeFile(output, out_pipe[0]);
 
     close(out_pipe[0]);
 

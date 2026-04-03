@@ -6,14 +6,12 @@
 
 class CgiHandler {
     public:
-        bool is_cgi_request(const std::string &path) const;
-        bool execute(const std::string &script_path,
-                     const HttpRequest &request,
-                     std::string &output,
-                     int &exit_code) const;
+        std::string output;
+        CgiHandler(const std::string &path, const HttpRequest &request);
+        bool execute(const std::string &script_path, const HttpRequest &request);
 
     private:
-        bool has_cgi_extension(const std::string &path) const;
+        int exit_code;
         std::map<std::string, std::string> build_environment(const std::string &script_path,
-                                                              const HttpRequest &request) const;
+                                                              const HttpRequest &request);
 };

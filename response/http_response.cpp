@@ -99,24 +99,16 @@ std::string HttpResponseBuilder::reason_phrase(int status_code) const{
     return "Unknown";
 }
 
-bool HttpResponseBuilder::read_file_content(const std::string &path, std::string &content) const{
-    std::ifstream file(path.c_str(), std::ios::in | std::ios::binary);
-    if (!file.is_open())
-        return false;
-
-    std::ostringstream buffer;
-    buffer << file.rdbuf();
-    content = buffer.str();
-    return true;
-}
-
 std::string HttpResponseBuilder::load_error_page_or_fallback(int status_code, const std::string &fallback_text) const{
     std::string error_path = errors_root + "/" + status_to_string(status_code) + ".html";
     std::string body;
-
-    if (read_file_content(error_path, body))
-        return body;
-    return fallback_text;
+    try 
+    {
+        return (readWholeFile(body, error_path), body);
+    }
+    catch (std::exception &e){
+        return fallback_text;
+    }
 }
 
 void HttpResponseBuilder::build_error_response(int status_code, const std::string &fallback_text){
@@ -125,16 +117,12 @@ void HttpResponseBuilder::build_error_response(int status_code, const std::strin
     build_response(status_code, reason_phrase(status_code), body, type);
 }
 
-
-void HttpResponseBuilder::handle_cgi_request(const std::string &path, const HttpRequest &request)
-{
-    std::string cgi_output;
-    int exit_code = 0;
-
-    if (!cgi_handler.execute(path, request, cgi_output, exit_code))
-        build_error_response(500, "CGI execution failed\n");
-    else
-        build_response(200, reason_phrase(200), cgi_output, "text/html");
+bool HttpResponseBuilder::is_cgi(const std::string &path) const {
+    std::string::size_type dot_pos = path.rfind('.');
+    if (dot_pos == std::string::npos)
+        return false;
+    std::string extension = path.substr(dot_pos);
+    return extension == ".php" || extension == ".py";
 }
 
 void HttpResponseBuilder::build_for_request()
@@ -147,15 +135,27 @@ void HttpResponseBuilder::build_for_request()
     std::string path = www_root + target;
     std::cout << "path : " << path << std::endl;
 
-    if (cgi_handler.is_cgi_request(path))
-        handle_cgi_request(path, req);
+    if (is_cgi(path))
+    {
+        try{
+            CgiHandler c(path, req);
+            build_response(200, reason_phrase(200), c.output, "text/html");
+        }
+        catch (int &e){
+            build_error_response(500, "CGI execution failed\n");
+        }
+    }
 
     else if (req.method == GET)
     {
-        std::string file_content;
-        if (!read_file_content(path, file_content))
+        try {
+            std::string file_content;
+            readWholeFile(file_content, path); 
+            return build_response(200, reason_phrase(200), file_content, detect_content_type(path));
+        }
+        catch (std::exception &e){
             return build_error_response(404, "File not found: " + target + "\n");
-        return build_response(200, reason_phrase(200), file_content, detect_content_type(path));
+        }
     }
 
     else if (req.method == POST)
@@ -165,8 +165,8 @@ void HttpResponseBuilder::build_for_request()
 
     else if (req.method == DELETE)
         return build_response(200, reason_phrase(200), "Received DELETE request for: " + req.target, "text/plain");
-
-    return build_error_response(405, "Method Not Allowed\n");
+    else 
+        return build_error_response(405, "Method Not Allowed\n");
 }
 
 void HttpResponseBuilder::build_bad_request(const std::string &message){
