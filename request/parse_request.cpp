@@ -1,61 +1,14 @@
-# include "../includes/parse_request.hpp"
+# include "../includes/request.hpp"
 
 
-HttpRequest::HttpRequest() : is_valid(false) {}
-
-std::string HttpRequest::toDebugString() const {
-    std::ostringstream oss;
-
-    oss << "HttpRequest {\n";
-    oss << "  is_valid: " << (is_valid ? "true" : "false") << "\n";
-    oss << "  method: \"" << method << "\"\n";
-    oss << "  target: \"" << target << "\"\n";
-    oss << "  version: \"" << version << "\"\n";
-    oss << "  headers_count: " << headers.size() << "\n";
-    oss << "  headers: {\n";
-
-    for (std::map<std::string, std::string>::const_iterator it = headers.begin(); it != headers.end(); ++it)
-        oss << "    \"" << it->first << "\": \"" << it->second << "\"\n";
-
-    oss << "  }\n";
-    oss << "  body: \"" << body << "\"\n";
-    oss << "  error: \"" << error << "\"\n";
-    oss << "}";
-
-    return oss.str();
-}
-
-std::ostream &operator<<(std::ostream &os, const HttpRequest &request) {
-    os << request.toDebugString();
-    return os;
-}
-
-
-bool HttpRequestParser::is_supported_method(const std::string &method) const {
-    return method == "GET" || method == "POST" || method == "DELETE";
-}
-
-std::string HttpRequestParser::trim(const std::string &value) const {
-    std::string::size_type start = 0;
-    while (start < value.size() && (value[start] == ' ' || value[start] == '\t' || value[start] == '\r' || value[start] == '\n'))
-        ++start;
-    std::string::size_type end = value.size();
-    while (end > start && (value[end - 1] == ' ' || value[end - 1] == '\t' || value[end - 1] == '\r' || value[end - 1] == '\n'))
-        --end;
-    return value.substr(start, end - start);
-}
-
-
-HttpRequest HttpRequestParser::parse(const std::string  &Http_request) const
-{
-    HttpRequest request;
+HttpRequest::HttpRequest(std::string const &Http_request){
 
     std::string::size_type header_end = Http_request.find("\r\n\r\n");
     if (header_end == std::string::npos)
         throw std::runtime_error("invalid request: missing header-body separator");
        
     std::string header_block = Http_request.substr(0, header_end);
-    request.body = Http_request.substr(header_end + 4);
+    body = Http_request.substr(header_end + 4);
     std::string::size_type line_end = header_block.find("\r\n");
     std::string request_line;
     if (line_end != std::string::npos)
@@ -68,18 +21,18 @@ HttpRequest HttpRequestParser::parse(const std::string  &Http_request) const
     if (first_space == std::string::npos || second_space == std::string::npos)
         throw std::runtime_error("invalid request line: missing fields");
 
-    request.method = request_line.substr(0, first_space);
-    request.target = request_line.substr(first_space + 1, second_space - first_space - 1);
-    std::cout << request.target << std::endl;
-    request.version = request_line.substr(second_space + 1);
+    method = request_line.substr(0, first_space);
+    target = request_line.substr(first_space + 1, second_space - first_space - 1);
+    std::cout << target << std::endl;
+    version = request_line.substr(second_space + 1);
 
-    if (request.method.empty() || request.target.empty() || request.version.empty())
+    if (method.empty() || target.empty() || version.empty())
         throw std::runtime_error("invalid request line: empty fields");
     
-    if (request.version != "HTTP/1.1")
+    if (version != "HTTP/1.1")
         throw std::runtime_error("unsupported HTTP version");
 
-    if (!is_supported_method(request.method))
+    if (!is_supported_method(method))
         throw std::runtime_error("unsupported HTTP method");
 
     if (line_end != std::string::npos) {
@@ -98,10 +51,45 @@ HttpRequest HttpRequestParser::parse(const std::string  &Http_request) const
             if (colon_pos != std::string::npos) {
                 std::string name = trim(line.substr(0, colon_pos));
                 std::string value = trim(line.substr(colon_pos + 1));
-                request.headers[name] = value;
+                headers[name] = value;
             }
         }
     }  
-    request.is_valid = true;
-    return request;
+    is_valid = true;
+}
+
+std::ostream &operator<<(std::ostream &os, HttpRequest const &request) {
+
+    os << "HttpRequest {\n";
+    os << "  is_valid: " << (request.is_valid ? "true" : "false") << "\n";
+    os << "  method: \"" << request.method << "\"\n";
+    os << "  target: \"" << request.target << "\"\n";
+    os << "  version: \"" << request.version << "\"\n";
+    os << "  headers_count: " << request.headers.size() << "\n";
+    os << "  headers: {\n";
+
+    for (std::map<std::string, std::string>::const_iterator it = request.headers.begin(); it != request.headers.end(); ++it)
+        os << "    \"" << it->first << "\": \"" << it->second << "\"\n";
+
+    os << "  }\n";
+    os << "  body: \"" << request.body << "\"\n";
+    os << "  error: \"" << request.error << "\"\n";
+    os << "}";
+
+    return os;
+}
+
+
+bool HttpRequest::is_supported_method(const std::string &method) const {
+    return method == "GET" || method == "POST" || method == "DELETE";
+}
+
+std::string HttpRequest::trim(const std::string &value) const {
+    std::string::size_type start = 0;
+    while (start < value.size() && (value[start] == ' ' || value[start] == '\t' || value[start] == '\r' || value[start] == '\n'))
+        ++start;
+    std::string::size_type end = value.size();
+    while (end > start && (value[end - 1] == ' ' || value[end - 1] == '\t' || value[end - 1] == '\r' || value[end - 1] == '\n'))
+        --end;
+    return value.substr(start, end - start);
 }

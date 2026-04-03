@@ -2,7 +2,7 @@
 
 # include <string>
 # include <map>
-# include "parse_request.hpp"
+# include "request.hpp"
 
 class CgiHandler {
     public:

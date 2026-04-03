@@ -1,5 +1,5 @@
 # include "../includes/multiplexing.hpp"
-# include "../includes/parse_request.hpp"
+# include "../includes/request.hpp"
 # include "../includes/http_response.hpp"
 # include <ctime>
 
@@ -10,15 +10,16 @@ Multiplexer::~Multiplexer() {}
 
 Multiplexer::Multiplexer(servers &conf_data)
 {
-     for (std::size_t i = 0; i < conf_data.data().size(); ++i) {
-            if (conf_data.data()[i].listen_fd >= 0)
-                unique_fds.insert(conf_data.data()[i].listen_fd);
-        }
+    for (std::size_t i = 0; i < conf_data.data().size(); ++i)
+    {
+        if (conf_data.data()[i].listen_fd >= 0)
+            unique_fds.insert(conf_data.data()[i].listen_fd);
+    }
 
-        if (unique_fds.empty())
-            throw std::runtime_error("no listen sockets created");
-        conf_data.listen_fds.assign(unique_fds.begin(), unique_fds.end());
-        run_accept_loop(conf_data);
+    if (unique_fds.empty())
+        throw std::runtime_error("no listen sockets created");
+    conf_data.listen_fds.assign(unique_fds.begin(), unique_fds.end());
+    run_accept_loop(conf_data);
 }
 
 static void set_nonblocking_or_throw(int fd) {
@@ -36,13 +37,18 @@ static void close_and_del(int epfd, int fd) {
 
 
 static void accept_all(int epfd, int listen_fd) {
-    while (true) {
+
+    while (true)
+    {
         sockaddr_in client_addr;
         socklen_t client_len = sizeof(client_addr);
         int client_fd = ::accept(listen_fd, reinterpret_cast<sockaddr *>(&client_addr), &client_len);
-        if (client_fd < 0) {
-            if (errno == EINTR) continue;
-            if (errno == EAGAIN || errno == EWOULDBLOCK) return; // drained
+        if (client_fd < 0)
+        {
+            if (errno == EINTR)
+                continue;
+            if (errno == EAGAIN || errno == EWOULDBLOCK)
+                return; // drained
             std::cerr << "accept() failed: " << std::strerror(errno) << std::endl;
             return;
         }
@@ -69,9 +75,11 @@ static void accept_all(int epfd, int listen_fd) {
 
 static void send_full_response(int client_fd, const std::string &response) {
     std::size_t sent_total = 0;
-    while (sent_total < response.size()) {
+    while (sent_total < response.size())
+    {
         ssize_t sent = ::send(client_fd, response.c_str() + sent_total, response.size() - sent_total, 0);
-        if (sent > 0) {
+        if (sent > 0)
+        {
             sent_total += static_cast<std::size_t>(sent);
             continue;
         }
@@ -84,29 +92,23 @@ static void send_full_response(int client_fd, const std::string &response) {
 static void handle_client_io(int epfd, int client_fd, const server &ser) {
     char buffer[4096];
 
-    while (true) {
+    while (true) 
+    {
         ssize_t n = ::recv(client_fd, buffer, sizeof(buffer), 0);
-        if (n == 0) { // client closed connection
+        if (n == 0) // client closed connection
+        {
             std::cerr << "Client :" << client_fd <<  "closed connection: fd" << std::endl;
             close_and_del(epfd, client_fd);
             return;
         }
-        if (n > 0) {
+        if (n > 0)
+        {
             std::string request_data(buffer, n);
-            HttpRequestParser parser;
-            std::string response;
-            try {
-                HttpRequest request = parser.parse(request_data);
-                std::cout << "Request Data:\n" << request << std::endl;
-                std::cout << "client_fd : " << client_fd << std::endl;
-                HttpResponseBuilder response_builder(request, ser);
-
-                response = response_builder.build_for_request(request, ser);
-            } catch (const std::exception &e) {
-                std::cerr << "Request parsing failed: " << e.what() << std::endl;
-                // response = response_builder.build_bad_request(e.what());
-            }
-            send_full_response(client_fd, response);
+            HttpRequest request(request_data);
+            std::cout << "Request Data:\n" << request << std::endl;//
+            std::cout << "client_fd : " << client_fd << std::endl;//
+            HttpResponseBuilder response_builder(request, ser);
+            send_full_response(client_fd, response_builder.response);
             close_and_del(epfd, client_fd);
             return;
         }
