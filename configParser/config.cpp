@@ -2,7 +2,7 @@
 
 
 
-server::server(const unsigned int &id): id(id), listen_fd(-1), max_body_size(1024 * 1024)  {
+server::server(const unsigned int &id): id(id), max_body_size(1024 * 1024)  {
     listen.host = "0.0.0.0";
     listen.port = -1;
 
@@ -56,24 +56,19 @@ void servers::printConfig() const // for debugging
             std::cout << "  Allowed Methods:" << std::endl;
             for (size_t k = 0; k < loc.allowed_methods.size(); ++k)
                 std::cout << "    - " << loc.allowed_methods[k] << std::endl;
-            std::cout << "  Proxy Pass: " << loc.proxy.url << ":" << loc.proxy.port << std::endl;
+            std::cout << "  Autoindex: " << (loc.autoindex ? "on" : "off") << std::endl;
+            if (loc.redirect_code != 0)
+                std::cout << "  Redirect: " << loc.redirect_code << " -> " << loc.redirect_target << std::endl;
+            std::cout << "  Upload Enabled: " << (loc.upload_enable ? "on" : "off") << std::endl;
+            if (!loc.upload_store.empty())
+                std::cout << "  Upload Store: " << loc.upload_store << std::endl;
+            if (!loc.cgi_ext.empty() || !loc.cgi_path.empty())
+                std::cout << "  CGI: " << loc.cgi_ext << " => " << loc.cgi_path << std::endl;
 
         }
     }
 
     std::cout << "==============================" << std::endl;
-}
-
-const server &servers::get_server_by_fd(int fd) const{
-    for (size_t i = 0; i < ser.size(); i++) {
-        if (ser[i].listen_fd == fd)
-            return ser[i];
-    }
-    throw std::runtime_error("no server found for fd");
-}
-
-server &servers::operator[](std::size_t &index){
-    return ser[index];
 }
 
 

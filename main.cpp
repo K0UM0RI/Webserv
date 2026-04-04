@@ -1,9 +1,6 @@
 #include "includes/config.hpp"
 #include "includes/stringTools.hpp"
-#include "includes/setup.hpp"
-# include "includes/multiplexing.hpp"
-#include <fstream>
-#include <iostream>
+#include "includes/run_server.hpp"
 
 int main(int argc, char *argv[]){
     try{
@@ -25,10 +22,7 @@ int main(int argc, char *argv[]){
         servers conf_data(conf_path);
        conf_data.printConfig();
 
-        setup_server setup;
-        setup.setup(conf_data.data());
-
-        Multiplexer multiplexer(conf_data);
+       run_server run(conf_data);
         
 
     }catch(std::exception &e){

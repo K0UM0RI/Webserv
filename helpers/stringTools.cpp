@@ -1,4 +1,4 @@
-#include "includes/stringTools.hpp"
+#include "../includes/stringTools.hpp"
 
 bool stringTools::isDelimiter(char c){
     return (c == '{' || c == '}' || c == ';');

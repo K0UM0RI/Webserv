@@ -21,7 +21,13 @@ void configParser::cleanContent(std::string &content, std::vector<std::string> &
     stringTools::split(tokens, content);
 }
 
-void configParser::parseListen(struct _listen &lis, std::string &token){
+void configParser::parseListen(struct _listen &lis, std::string &token, bool &did_listen){
+
+    if (did_listen)
+        throw std::runtime_error("duplicate listen");
+    else
+        did_listen = true;
+
     std::vector<std::string> divided;
 
     stringTools::split(divided, token, ':');
@@ -29,19 +35,12 @@ void configParser::parseListen(struct _listen &lis, std::string &token){
     if (divided.size() == 2){
         if (!stringTools::isValidIp(divided[0]))
             throw std::runtime_error("bad ip adress");
-        if (!stringTools::isDigits(divided[1]) || !stringTools::inRange(divided[1], 0, 65535))
+        if (!stringTools::isDigits(divided[1]) || !stringTools::inRange(divided[1], 1024, 65535))
             throw std::runtime_error("bad port number");
         lis.host = divided[0];
-        lis.port = std::atoi(divided[1].c_str());
+        lis.port = divided[1];
     }else if (divided.size() == 1) {
-        if (stringTools::isValidIp(divided[0]))
-            throw std::runtime_error("bad listen data");
-        else if (stringTools::isDigits(divided[0]) && stringTools::inRange(divided[0], 0, 65535)){
-            lis.host = "0.0.0.0";
-            lis.port = std::atoi(divided[0].c_str());
-        }
-        else
-            throw std::runtime_error("bad listen data");
+        throw std::runtime_error("bad listen data");
     } else
         throw std::runtime_error("bad listen data");
 }
@@ -60,6 +59,8 @@ void configParser::parseError(std::map<int, std::string> &error, std::vector<std
     
     std::size_t l = 0;
     while (l < parts.size() - 1){
+        if (!stringTools::isDigits(parts[l]))
+            throw std::runtime_error("bad error data");
         int code = std::atoi(parts[l].c_str());
         if (code < 300 || code > 599) {
             throw std::runtime_error("bad error data");
@@ -95,113 +96,97 @@ void configParser::parse_max_body_size(size_t& max_body_size, std::string &size_
     }
 }
 
-void configParser::parse_proxy_pass(proxy_pass& pp, const std::vector<std::string>& tokens, std::size_t& i) {
-    if (i >= tokens.size())
-        throw std::runtime_error("bad config file: expected value after 'proxy_pass'");
-
-    std::string token = tokens[i];
-    
-    // Extract port from the end if present (format: url:port or protocol://host:port)
-    std::size_t last_colon = token.rfind(':');
-    std::string port_str;
-    
-    // Check if the last colon is part of a port number (not part of the protocol)
-    if (last_colon != std::string::npos && last_colon > 0) {
-        std::string potential_port = token.substr(last_colon + 1);
-        
-        // Verify it's actually a port (all digits)
-        if (stringTools::isDigits(potential_port) && stringTools::inRange(potential_port, 0, 65535)) {
-            port_str = potential_port;
-            token = token.substr(0, last_colon);  // Remove the port from token
-        }
-    }
-    
-    // Set URL
-    pp.url = token;
-    
-    // Set port - use provided port or default based on protocol
-    if (!port_str.empty()) {
-        pp.port = std::atoi(port_str.c_str());
-    } else {
-        pp.port = (pp.url.find("https://") == 0) ? 443 : 80;
-    }
-    
-    // Check for protocol prefix and add if missing (defaults to http://)
-    if (pp.url.find("http://") != 0 && pp.url.find("https://") != 0) {
-        pp.url = "http://" + pp.url;  // Default to http:// if no protocol specified
-    }
-
-    i++; // Move past the proxy_pass value
-
+void configParser::parse_single_string(const std::vector<std::string>& tokens, std::size_t& i, std::string& target, const std::string& directive) {
+    if (++i >= tokens.size() || tokens[i] == ";")
+        throw std::runtime_error("bad config file: expected value after '" + directive + "'");
+    target = tokens[i];
+    if (++i >= tokens.size() || tokens[i] != ";")
+        throw std::runtime_error("bad config file: expected ';' after " + directive);
 }
+
+void configParser::parse_boolean(const std::vector<std::string>& tokens, std::size_t& i, bool& target, const std::string& directive) {
+    if (++i >= tokens.size() || tokens[i] == ";")
+        throw std::runtime_error("bad config file: expected value after '" + directive + "'");
+    
+    if (tokens[i] == "on") target = true;
+    else if (tokens[i] == "off") target = false;
+    else throw std::runtime_error("bad config file: " + directive + " accepts only 'on' or 'off'");
+
+    if (++i >= tokens.size() || tokens[i] != ";")
+        throw std::runtime_error("bad config file: expected ';' after " + directive);
+}
+
+void configParser::parse_string_list(const std::vector<std::string>& tokens, std::size_t& i, std::vector<std::string>& target, const std::string& directive) {
+    if (++i >= tokens.size() || tokens[i] == ";")
+        throw std::runtime_error("bad config file: expected value after '" + directive + "'");
+
+    while (i < tokens.size() && tokens[i] != ";") {
+        target.push_back(tokens[i]);
+        ++i;
+    }
+
+    if (i >= tokens.size() || tokens[i] != ";")
+        throw std::runtime_error("bad config file: expected ';' after " + directive);
+}
+
 void configParser::parse_location(std::vector<location>& locations, const std::vector<std::string>& tokens, std::size_t& i) {
     const std::size_t length = tokens.size();
-    if (i >= length)
+    
+    if (i >= length || tokens[i].empty())
         throw std::runtime_error("bad config file: expected location path");
+    std::string path = tokens[i];
 
-    // `i` points to the location path token (e.g. "/images")
-    const std::string path = tokens[i];
-    if (path.empty())
-        throw std::runtime_error("bad config file: expected location path");
-
-    // Expect '{'
     if (++i >= length || tokens[i] != "{")
         throw std::runtime_error("bad config file: expected '{' after location path");
-    ++i; // skip '{'
+    ++i;
 
     location newLocation;
     newLocation.path = path;
 
     while (i < length && tokens[i] != "}") {
-        if (tokens[i] == ROOT) {
-            if (++i >= length)
-                throw std::runtime_error("bad config file: expected value after 'root'");
-            newLocation.root = tokens[i];
-            if (++i >= length || tokens[i] != ";")
-                throw std::runtime_error("bad config file: expected ';' after root");
-            ++i; // skip ';'
-        }
-        else if (tokens[i] == INDEX) {
-            if (++i >= length)
-                throw std::runtime_error("bad config file: expected value after 'index'");
+        
+        if (tokens[i] == ROOT)
+            parse_single_string(tokens, i, newLocation.root, "root");
+            
+        else if (tokens[i] == UPLOAD_STORE)
+            parse_single_string(tokens, i, newLocation.upload_store, "upload_store");
+            
+        else if (tokens[i] == CGI_EXT)
+            parse_single_string(tokens, i, newLocation.cgi_ext, "cgi_ext");
+            
+        else if (tokens[i] == CGI_PATH)
+            parse_single_string(tokens, i, newLocation.cgi_path, "cgi_path");
+            
+        else if (tokens[i] == "autoindex")
+            parse_boolean(tokens, i, newLocation.autoindex, "autoindex");
+            
+        else if (tokens[i] == UPLOAD_ENABLE)
+            parse_boolean(tokens, i, newLocation.upload_enable, "upload_enable");
+            
+        else if (tokens[i] == INDEX)
+            parse_string_list(tokens, i, newLocation.index, "index");
+            
+        else if (tokens[i] == ALLOWED_METHODS)
+            parse_string_list(tokens, i, newLocation.allowed_methods, "allowed_methods");
+            
+        else if (tokens[i] == REDIRECT) {
+            if (++i >= length) throw std::runtime_error("bad config file: expected status code after 'return'");
+            
+            std::string code_token = tokens[i];
+            if (!stringTools::isDigits(code_token) || !stringTools::inRange(code_token, 300, 399))
+                throw std::runtime_error("bad config file: invalid redirect status code");
+            newLocation.redirect_code = std::atoi(code_token.c_str());
 
-            // Keep the first index value; ignore extras until ';'
-            while (i < length && tokens[i] != ";") {
-                newLocation.index.push_back(tokens[i]);
-                ++i;
-            }
+            if (++i >= length || tokens[i] == ";") throw std::runtime_error("bad config file: expected target after redirect code");
+            newLocation.redirect_target = tokens[i];
 
-            if (i >= length || tokens[i] != ";")
-                throw std::runtime_error("bad config file: expected ';' after index");
-            ++i; // skip ';'
-        }
-        else if (tokens[i] == PROXY_PASS) {
-            if (++i >= length)
-                throw std::runtime_error("bad config file: expected value after 'proxy_pass'");
-            parse_proxy_pass(newLocation.proxy, tokens, i);
-            if (i >= length || tokens[i] != ";")
-                throw std::runtime_error("bad config file: expected ';' after proxy_pass");
-            ++i; // skip ';'
-
-        }   
-        else if (tokens[i] == ALLOWED_METHODS) {
-            if (++i >= length)
-                throw std::runtime_error("bad config file: expected value after 'allowed_methods'");
-
-            while (i < length && tokens[i] != ";") {
-                newLocation.allowed_methods.push_back(tokens[i]);
-                ++i;
-            }
-
-            if (i >= length || tokens[i] != ";")
-                throw std::runtime_error("bad config file: expected ';' after allowed_methods");
-            ++i; // skip ';'
+            if (++i >= length || tokens[i] != ";") throw std::runtime_error("bad config file: expected ';' after return target");
         }
         else {
-            throw std::runtime_error("bad config file: unexpected token in location block");
+            throw std::runtime_error("bad config file: unexpected token in location block: " + tokens[i]);
         }
+        ++i; // Move to the next directive
     }
-
 
     if (i >= length || tokens[i] != "}")
         throw std::runtime_error("bad config file: expected '}' to close location block");
@@ -210,85 +195,130 @@ void configParser::parse_location(std::vector<location>& locations, const std::v
     locations.push_back(newLocation);
 }
 
-void configParser::fillData(std::vector<server> &servers, std::vector<std::string> &tokens){
+void configParser::fillData(std::vector<server> &servers, std::vector<std::string> &tokens) {
     std::size_t length = tokens.size();
     int j = -1;
 
     for (std::size_t i = 0; i < length; i++) {
         if (tokens[i] == "server") {
-            i++; // Move past 'server'
-            if (tokens[i] != "{")
+            
+            if (++i >= length || tokens[i] != "{")
                 throw std::runtime_error("bad config file: expected '{' after server");
 
-            i++; // Skip '{'
+            ++i; // Skip '{'
             servers.push_back(server(++j));
 
             // Parse server config inside the block
             while (i < length && tokens[i] != "}") { 
-                if (tokens[i] == LISTEN && ++i < length - 1)
-                    parseListen(servers[j].listen, tokens[i++]);
+                
+                if (tokens[i] == LISTEN) {
+                    std::string listen_str;
+                    parse_single_string(tokens, i, listen_str, "listen");
+                    parseListen(servers[j].listen, listen_str, servers[j].did_listen);
+                }
                 else if (tokens[i] == SERVER_NAME) {
-                    while (++i < length && tokens[i] != ";") {
-                        servers[j].name.push_back(tokens[i]);
-                    }
+                    parse_string_list(tokens, i, servers[j].name, "server_name");
                 }
                 else if (tokens[i] == ROOT) {
-                    servers[j].root = tokens[++i];
-                    i++;
+                    parse_single_string(tokens, i, servers[j].root, "root");
                 }
                 else if (tokens[i] == INDEX) {
-                    while (++i < length && tokens[i] != ";") {
-                        servers[j].index.push_back(tokens[i]);
-                    }
+                    parse_string_list(tokens, i, servers[j].index, "index");
                 }
                 else if (tokens[i] == MAX_BODY_SIZE) {
-                    std::string size_str = tokens[++i];
-                    parse_max_body_size(servers[j].max_body_size, size_str); // Validate max body size format
-                    i++;
+                    std::string size_str;
+                    parse_single_string(tokens, i, size_str, "client_max_body_size");
+                    parse_max_body_size(servers[j].max_body_size, size_str);
                 }
-                else if (tokens[i] == ERROR_PAGE && ++i < length - 1)
+                else if (tokens[i] == ERROR_PAGE) {
+                    if (++i >= length) 
+                        throw std::runtime_error("bad config file: expected values after error_page");
+                    
                     parseError(servers[j].error, tokens, i);
+                    
+                    if (i >= length || tokens[i] != ";")
+                        throw std::runtime_error("bad config file: expected ';' after error_page");
+                }
                 else if (tokens[i] == LOCATION) {
                     if (++i >= length)
                         throw std::runtime_error("bad config file: expected location path");
+                    
                     parse_location(servers[j].locations, tokens, i);
-
-                    if (servers[j].locations.back().root.empty())
-                            servers[j].locations.back().root = servers[j].root; // Inherit server root if location root is empty
-                    continue; // location blocks do not end with ';'
+                    continue; 
                 }
-                else 
-                    throw std::runtime_error("bad config file: unexpected token in server block");
-
-                // Expect semicolon after each configuration item
-                if (tokens[i] != ";")
-                    throw std::runtime_error("bad config file: expected ';' after config entry");
-                i++; // skip ';'
+                else {
+                    throw std::runtime_error("bad config file: unexpected token in server block: " + tokens[i]);
+                }
+                ++i; 
             }
 
-            if (tokens[i] != "}")
+            if (i >= length || tokens[i] != "}")
                 throw std::runtime_error("bad config file: expected '}' to close server block");
         }
     }
 }
 
-void configParser::valid_data(std::vector<server> &servers){
-    for (size_t i = 0; i < servers.size(); ++i)
-    {
+void configParser::valid_data(std::vector<server> &servers) {
+    if (servers.empty())
+        throw std::runtime_error("bad config file: no server block found");
+
+    for (size_t i = 0; i < servers.size(); ++i) {
         std::ostringstream oss;
         oss << servers[i].id;
         std::string id = oss.str();
 
-        if (servers[i].name.empty())
-            throw std::runtime_error("bad config file: missing server_name in server block : " + id);
-        if (servers[i].listen.port == -1)
-            throw std::runtime_error("bad config file: missing listen port in server block : " + id);
-        if (servers[i].root.empty())
-            throw std::runtime_error("bad config file: missing root in server block : " + id);
-        if (servers[i].index.empty())
-            throw std::runtime_error("bad config file: missing index in server block : " + id);
+
+        if (servers[i].listen.port.empty())
+            throw std::runtime_error("bad config file: missig listen in server block: " + id);
+
         if (servers[i].max_body_size <= 0)
-            throw std::runtime_error("bad config file: client_max_body_size cannot be zero in server block : " + id);
+            throw std::runtime_error("bad config file: client_max_body_size cannot be zero in server block: " + id);
+
+        if (servers[i].locations.empty())
+            throw std::runtime_error("bad config file: server block has no location in server block: " + id);
+
+        bool has_valid_catch_all = false;
+        for (size_t j = 0; j < servers[i].locations.size(); ++j) {
+            if (servers[i].locations[j].path == "/" && !servers[i].locations[j].root.empty()) {
+                has_valid_catch_all = true;
+                break;
+            }
+        }
+
+        if (servers[i].root.empty() && !has_valid_catch_all)
+            throw std::runtime_error("bad config file: missing server root, and no default 'location /' with a root exists in server: " + id);
+
+        for (size_t j = 0; j < servers[i].locations.size(); ++j) {
+            location &loc = servers[i].locations[j];
+
+            if (loc.root.empty() && !servers[i].root.empty())
+                loc.root = servers[i].root;
+            if (loc.index.empty() && !servers[i].index.empty())
+                loc.index = servers[i].index;
+
+            bool is_redirect_only = (loc.redirect_code != 0);
+            if (!is_redirect_only && loc.root.empty())
+                throw std::runtime_error("bad config file: location '" + loc.path + "' has no root and no server root to inherit from in server block: " + id);
+
+            if (loc.redirect_code != 0 && loc.redirect_target.empty())
+                throw std::runtime_error("bad config file: return code without target in location '" + loc.path + "'");
+            if (loc.redirect_code == 0 && !loc.redirect_target.empty())
+                throw std::runtime_error("bad config file: return target without code in location '" + loc.path + "'");
+
+            if (loc.upload_enable && loc.upload_store.empty())
+                throw std::runtime_error("bad config file: upload_enable on requires upload_store in location '" + loc.path + "'");
+            if (!loc.upload_enable && !loc.upload_store.empty())
+                throw std::runtime_error("bad config file: upload_store requires upload_enable on in location '" + loc.path + "'");
+
+            if (loc.cgi_ext.empty() != loc.cgi_path.empty())
+                throw std::runtime_error("bad config file: cgi_ext and cgi_path must be set together in location '" + loc.path + "'");
+
+            for (size_t m = 0; m < loc.allowed_methods.size(); ++m) {
+                const std::string &method = loc.allowed_methods[m];
+                if (method != "GET" && method != "POST" && method != "DELETE")
+                    throw std::runtime_error("bad config file: unsupported method '" + method + "' in location '" + loc.path + "'");
+            }
+        }
     }
 }
 
@@ -307,9 +337,6 @@ int configParser::parse_config(std::vector<server> &servers, std::string &config
 
     fillData(servers, tokens);
     valid_data(servers); 
-    
-
-    
 
     (void)servers;
     return 0;
