@@ -106,43 +106,76 @@ void run_server::accept_new(int &eventfd){
     }
 }
 
-void run_server::handle_client_io(int fd){
+void run_server::handle_client_io(int fd) {
     Client& client = fd_to_client[fd];
 
-    char buffer[8192];
+    char buffer[8192];  // Buffer to store incoming data.
     memset(buffer, 0, sizeof(buffer));
 
-    ssize_t bytes_read = recv(fd, buffer, sizeof(buffer), 0);
-
+    ssize_t bytes_read = recv(fd, buffer, sizeof(buffer), 0);  // Read data into buffer.
 
     if (bytes_read > 0) {
-        client.request_buffer.append(buffer, bytes_read);
+        // Step 1: Search for the end of the header in the buffer
+        std::string header(buffer, bytes_read);  // Convert the buffer into a string for easier manipulation.
+        size_t header_end_pos = header.find("\r\n\r\n");
 
-        // if (client.request_buffer.size() > client.matched_server->max_body_size);
-            
-        if (client.request_buffer.find("\r\n\r\n") != std::string::npos) { //enf od request , check eof later 
-            std::cout << "Fully received HTTP request from FD " << fd << std::endl;
+        if (header_end_pos != std::string::npos) {  // Header is complete
+            std::cout << "Fully received HTTP request header from FD " << fd << std::endl;
+            std::cout << header << std::endl;
 
-            std::cout << client.request_buffer<< std::endl;
+            // Step 2: Parse the header to get method, body size, and other headers
+            client.resp.parse_header(header);  // Process header directly from the buffer
 
-            httpResponse d(client, fd_to_server);
+            // Step 3: Check if the HTTP method is POST/PUT (which typically include a body)
+            if (client.resp.method == "POST" || client.resp.method == "PUT") {
+                std::string body_filename = "/tmp/uploaded_file";  // Filename for the body
+                std::ofstream body_file(body_filename, std::ios::binary | std::ios::out);
+                
+                if (body_file.is_open()) {
+                    size_t body_size = client.resp.get_body_size();  // Get the total body size from the Content-Length header
+                    size_t received = 0;
+
+                    // Step 4: Process the body, starting with any data after the header
+                    size_t remaining_body_size = body_size - (bytes_read - header_end_pos - 4);  // Remaining body size to be received
+
+                    // First, write the remaining part of the body in the current buffer (if any)
+                    if (remaining_body_size > 0) {
+                        body_file.write(buffer + header_end_pos + 4, remaining_body_size);
+                        received += remaining_body_size;
+                    }
+
+                    // Step 5: Continue reading body chunks if more data is needed
+                    while (received < body_size) {
+                        ssize_t body_chunk = recv(fd, buffer, sizeof(buffer), 0);  // Read the next chunk
+                        if (body_chunk > 0) {
+                            body_file.write(buffer, body_chunk);  // Write chunk to file
+                            received += body_chunk;
+                        } else if (body_chunk == 0) {
+                            // Connection closed, stop reading
+                            break;
+                        } else {
+                            std::cerr << "Error reading body data." << std::endl;
+                            break;
+                        }
+                    }
+                    body_file.close();  // Close the file after writing the body
+                } else {
+                    std::cerr << "Failed to open file for writing the body." << std::endl;
+                }
+            }
+
+            // Step 6: Switch to EPOLLOUT mode for sending the response (if needed)
             make_epoll(EPOLLOUT | EPOLLRDHUP, fd, epfd, EPOLL_CTL_MOD, "switch epoll mode failed:");
-
-            
-
         }
-    } 
-    else if (bytes_read == 0) { //check what flags disconnection
-
+    } else if (bytes_read == 0) {  // Handle disconnection
         std::cout << "Client on FD " << fd << " disconnected gracefully." << std::endl;
         close(fd);
         fd_to_client.erase(fd);
         epoll_ctl(epfd, EPOLL_CTL_DEL, fd, NULL);
-    } 
-    else {
-
+    } else {
+        // Handle error
         if (errno == EAGAIN || errno == EWOULDBLOCK) {
-            return; 
+            return;
         } else {
             std::cerr << "recv() error on FD " << fd << ": " << strerror(errno) << std::endl;
             close(fd);
@@ -151,6 +184,52 @@ void run_server::handle_client_io(int fd){
         }
     }
 }
+
+// void run_server::handle_client_io(int fd){
+//     Client& client = fd_to_client[fd];
+
+//     char buffer[8192];
+//     memset(buffer, 0, sizeof(buffer));
+
+//     ssize_t bytes_read = recv(fd, buffer, sizeof(buffer), 0);
+
+
+//     if (bytes_read > 0) {
+//         client.request_buffer.append(buffer, bytes_read);
+
+//         // if (client.request_buffer.size() > client.matched_server->max_body_size);
+            
+//         if (client.request_buffer.find("\r\n\r\n") != std::string::npos) { //enf od request , check eof later 
+//             std::cout << "Fully received HTTP request from FD " << fd << std::endl;
+
+//             std::cout << client.request_buffer<< std::endl;
+
+//             httpResponse d(client, fd_to_server);
+//             make_epoll(EPOLLOUT | EPOLLRDHUP, fd, epfd, EPOLL_CTL_MOD, "switch epoll mode failed:");
+
+            
+
+//         }
+//     } 
+//     else if (bytes_read == 0) { //check what flags disconnection
+
+//         std::cout << "Client on FD " << fd << " disconnected gracefully." << std::endl;
+//         close(fd);
+//         fd_to_client.erase(fd);
+//         epoll_ctl(epfd, EPOLL_CTL_DEL, fd, NULL);
+//     } 
+//     else {
+
+//         if (errno == EAGAIN || errno == EWOULDBLOCK) {
+//             return; 
+//         } else {
+//             std::cerr << "recv() error on FD " << fd << ": " << strerror(errno) << std::endl;
+//             close(fd);
+//             fd_to_client.erase(fd);
+//             epoll_ctl(epfd, EPOLL_CTL_DEL, fd, NULL);
+//         }
+//     }
+// }
 
 void run_server::send_response(int eventfd){
     Client &cli = fd_to_client[eventfd];
