@@ -44,22 +44,22 @@ bool isDirectory(const std::string& path) {
     return S_ISDIR(statbuf.st_mode);
 }
 
-void set_non_blocking(int &fd){
-    int flag ;
-    // if (flag = fcntl(fd, F_GETFL, ))
-    if (fcntl(fd, F_SETFL, flag |  O_NONBLOCK) < 0) {
-        close(fd);
-        throw std::runtime_error("fcntl(O_NONBLOCK) failed");
-    }
+void set_non_blocking(int &fd) {
+    int flags = ::fcntl(fd, F_GETFL, 0);
+    if (flags < 0)
+        throw std::runtime_error(std::string("fcntl(F_GETFL) failed: ") + std::strerror(errno));
+    if (::fcntl(fd, F_SETFL, flags | O_NONBLOCK) < 0)
+        throw std::runtime_error(std::string("fcntl(F_SETFL) failed: ") + std::strerror(errno));
 }
 
-void make_epoll(uint32_t events, int fd, int epfd, int ft, std::string emsg){
+
+void make_epoll(uint32_t events, int fd, int epfd, int ft, const char *emsg){
     epoll_event event;
     std::memset(&event, 0, sizeof(event));
     event.events = events;
     event.data.fd = fd;
-    if (::epoll_ctl(epfd, ft, fd, &event) < 0) {
+    if (epoll_ctl(epfd, ft, fd, &event) < 0) {
         std::cerr << emsg << std::strerror(errno) << std::endl;
-        ::close(fd);
+        close(fd);
     }
 }

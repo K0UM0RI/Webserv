@@ -26,6 +26,6 @@ void close_pipe(int p[2]);
 
 void set_non_blocking(int &fd);
 
-void make_epoll(uint32_t events, int fd, int epfd, int ft, std::string emsg);
+void make_epoll(uint32_t events, int fd, int epfd, int ft, const char *emsg);
 
 #endif

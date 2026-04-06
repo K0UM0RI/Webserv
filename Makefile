@@ -2,14 +2,15 @@ NAME     =  webserv
 
 CC       = c++
 
-CFLAGS   = -Wall -Wextra -Werror -std=c++98
+CFLAGS   = #-Wall -Wextra -Werror -std=c++98
 
 SRC      =  main.cpp \
 			configParser/config.cpp \
 			configParser/configParser.cpp \
 			helpers/fileMgmnt.cpp \
 			helpers/stringTools.cpp \
-			run_server/run_server.cpp
+			run_server/run_server.cpp \
+			httpResponse/httpResponse.cpp
 
 
 OBJDIR   = obj

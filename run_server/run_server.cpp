@@ -73,14 +73,14 @@ int run_server::create_listen_socket(const std::string &host, long port)
     return sockfd;
 }
 
-void run_server::accept_new(int eventfd){
+void run_server::accept_new(int &eventfd){
     while(true){
         struct Client cli;
 
         sockaddr_in client_addr;
         socklen_t client_len = sizeof(client_addr);
         cli.fd = ::accept(eventfd, reinterpret_cast<sockaddr *>(&client_addr), &client_len);
-
+        cli.srv_fd = eventfd;
         if (cli.fd < 0)
         {
             if (errno == EINTR)
@@ -96,11 +96,11 @@ void run_server::accept_new(int eventfd){
         std::memset(&cev, 0, sizeof(cev));
         cev.events = EPOLLIN | EPOLLRDHUP;
         cev.data.fd = cli.fd;
-        if (::epoll_ctl(epfd, EPOLL_CTL_ADD, cli.fd, &cev) < 0) {
-            std::cerr << "epoll_ctl(ADD client) failed: " << std::strerror(errno) << std::endl;
-            ::close(cli.fd);
-            continue;
-        }
+        // if (::epoll_ctl(epfd, EPOLL_CTL_ADD, cli.fd, &cev) < 0) {
+        //     std::cerr << "epoll_ctl(ADD client) failed: " << std::strerror(errno) << std::endl;
+        //     ::close(cli.fd);
+        //     continue;
+        // }
         make_epoll(EPOLLIN | EPOLLRDHUP, cli.fd, epfd, EPOLL_CTL_ADD, "client epoll failed:");
         fd_to_client[cli.fd] = cli;
     }
@@ -125,14 +125,10 @@ void run_server::handle_client_io(int fd){
 
             std::cout << client.request_buffer<< std::endl;
 
-            // form response
+            httpResponse d(client, fd_to_server);
+            make_epoll(EPOLLOUT | EPOLLRDHUP, fd, epfd, EPOLL_CTL_MOD, "switch epoll mode failed:");
 
-
-            make_epoll(EPOLLOUT | EPOLLRDHUP, fd, epfd, EPOLL_CTL_ADD, "switch epoll mode failed:");
-
-            //send response
-
-            make_epoll(EPOLLIN | EPOLLRDHUP, fd, epfd, EPOLL_CTL_ADD, "client epoll failed:");
+            
 
         }
     } 
@@ -156,6 +152,22 @@ void run_server::handle_client_io(int fd){
     }
 }
 
+void run_server::send_response(int eventfd){
+    Client &cli = fd_to_client[eventfd];
+
+    ssize_t sent = ::send(eventfd, cli.response_buffer.c_str(), cli.response_buffer.length(), 0);
+    if (sent > 0) {
+        cli.response_buffer.erase(0, sent);
+        
+        if (cli.response_buffer.empty()) {
+            cli.request_buffer.clear();
+            make_epoll(EPOLLIN | EPOLLRDHUP, eventfd, epfd, EPOLL_CTL_MOD, "switch epoll mode failed:");
+        }
+    }
+
+}
+
+
 void run_server::taking_orders(){
     std::vector<struct epoll_event> events(64);
     while (true){
@@ -175,8 +187,10 @@ void run_server::taking_orders(){
             }
             if (is_listen)
                 accept_new(eventfd);
-            else if (events[i].events  & EPOLLIN)
+            else if (events[i].events  &EPOLLIN)
                 handle_client_io(eventfd);
+            else if(events[i].events &EPOLLOUT)
+                send_response(eventfd);
         }
 
         if (nfds == static_cast<int>(events.size()))

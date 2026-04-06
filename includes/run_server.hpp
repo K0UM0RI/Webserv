@@ -7,23 +7,20 @@
 #include <sys/epoll.h>
 #include "config.hpp"
 #include "fileMgmnt.hpp"
+#include "httpResponse.hpp"
+#include "Client.hpp"
 
-struct Client {
-    int fd;
-    std::string request_buffer;
-    std::string response_buffer;
-    server* matched_server;
-    // ... later you will add things like time_connected for timeouts!
-};
 
 
 class run_server{
         servers &srv;
         void setup_sockets_epoll();
         void taking_orders();
-        void accept_new(int eventfd);
+        void accept_new(int &eventfd);
         void handle_client_io(int fd);
         int create_listen_socket(const std::string &host, long port);
+        void send_response(int eventfd);
+
         std::map<std::string, int> _listenSockets;
 
         std::map<int, std::vector<server*> > fd_to_server;
