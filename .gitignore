@@ -1,0 +1,18 @@
+# Build artifacts
+obj/
+webserv
+*.o
+*.d
+
+# Uploaded runtime files
+www/uploads/*
+!www/uploads/.gitkeep
+!www/uploads/data/
+www/uploads/data/*
+!www/uploads/data/.gitkeep
+
+# Editor & OS files
+.vscode/
+.DS_Store
+*.swp
+*~
